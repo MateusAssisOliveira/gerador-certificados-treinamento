@@ -1,0 +1,34 @@
+name: CI Pipeline (Lint, Test & Build)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Lint, Unit Tests and Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Código
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Instalar Dependências
+        run: npm install --legacy-peer-deps
+
+      - name: Verificação Estática (Lint)
+        run: npm run lint
+
+      - name: Testes Unitários e Criptografia
+        run: npm test
+
+      - name: Compilação de Produção (Next.js)
+        run: npm run build
