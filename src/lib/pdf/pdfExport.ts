@@ -21,13 +21,35 @@ function hexToRgb(hex: string) {
   return rgb(0, 0, 0);
 }
 
+/**
+ * Sanitiza caracteres unicode fora da tabela WinAnsi (CP1252) suportada pelas StandardFonts do pdf-lib.
+ * Converte aspas inteligentes, travessões, marcadores e setas para equivalentes seguros,
+ * evitando que o pdf-lib lance erro fatal em tempo de geração.
+ */
+export function sanitizeWinAnsiText(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/\u2022/g, '-')
+    .replace(/[\u2192]/g, '->')
+    .replace(/[\u2190]/g, '<-')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[^\x00-\xFF]/g, (char) => {
+      const normalized = char.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return /^[\x00-\xFF]$/.test(normalized) ? normalized : '';
+    });
+}
+
 function substituteVariables(text: string, data: Record<string, string>): string {
   let result = text;
   for (const [key, val] of Object.entries(data)) {
     const regex = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'gi');
     result = result.replace(regex, val || '');
   }
-  return result;
+  return sanitizeWinAnsiText(result);
 }
 
 export async function generateCertificatePdfBytes(
@@ -42,7 +64,7 @@ export async function generateCertificatePdfBytes(
 
   const page = pdfDoc.addPage([widthPt, heightPt]);
 
-  // Carrega fontes padrão universais do PDF
+  // Carrega fontes universais do PDF com mapeamento coerente
   const fontHelvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontHelveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const fontTimesRoman = await pdfDoc.embedFont(StandardFonts.TimesRoman);
@@ -59,7 +81,7 @@ export async function generateCertificatePdfBytes(
     });
   }
 
-  // Se houver imagem ou PDF de fundo carregado (Overlay)
+  // Fundo de imagem / overlay
   if (template.background.imageUrl) {
     try {
       const dataUrl = template.background.imageUrl;
@@ -77,7 +99,7 @@ export async function generateCertificatePdfBytes(
         });
       }
     } catch (e) {
-      console.warn('Não foi possível carregar o background do template no PDF:', e);
+      console.warn('Aviso: Não foi possível carregar a imagem de fundo no PDF:', e);
     }
   }
 
@@ -90,11 +112,10 @@ export async function generateCertificatePdfBytes(
     const xPt = el.xMm * MM_TO_PT;
     const widthElPt = el.widthMm * MM_TO_PT;
     const heightElPt = el.heightMm * MM_TO_PT;
-    // No PDF o eixo Y começa na base inferior da página
     const yPt = heightPt - (el.yMm * MM_TO_PT + heightElPt);
 
     if (el.type === 'frame' || el.type === 'line') {
-      const bColor = el.border?.borderColor ? hexToRgb(el.border.borderColor) : rgb(0.2, 0.2, 0.2);
+      const bColor = el.border?.borderColor ? hexToRgb(el.border.borderColor) : rgb(0.1, 0.2, 0.18);
       const bWidth = el.border?.borderWidth || 1;
 
       if (el.type === 'line') {
@@ -105,7 +126,6 @@ export async function generateCertificatePdfBytes(
           color: bColor,
         });
       } else if (el.frameType === 'classic-double') {
-        // Moldura clássica dupla
         page.drawRectangle({
           x: xPt,
           y: yPt,
@@ -142,27 +162,30 @@ export async function generateCertificatePdfBytes(
 
       let fontSize = el.style?.fontSize || 12;
       const isBold = el.style?.fontWeight === '700' || el.style?.fontWeight === '800';
-      const isSerif = el.style?.fontFamily === 'Cinzel' || el.style?.fontFamily === 'Playfair Display';
+      const isSerif =
+        el.style?.fontFamily === 'Cinzel' ||
+        el.style?.fontFamily === 'Playfair Display' ||
+        el.style?.fontFamily === 'serif';
 
-      let selectedFont: PDFFont = fontHelvetica;
-      if (isSerif) {
-        selectedFont = isBold ? fontTimesBold : fontTimesRoman;
-      } else {
-        selectedFont = isBold ? fontHelveticaBold : fontHelvetica;
-      }
+      const selectedFont: PDFFont = isSerif
+        ? isBold
+          ? fontTimesBold
+          : fontTimesRoman
+        : isBold
+          ? fontHelveticaBold
+          : fontHelvetica;
 
-      const textColor = el.style?.color ? hexToRgb(el.style.color) : rgb(0.1, 0.1, 0.1);
+      const textColor = el.style?.color ? hexToRgb(el.style.color) : rgb(0.08, 0.14, 0.12);
 
-      // Auto-shrink para nomes longos se habilitado
+      // Auto-shrink para textos longos
       if (el.style?.shrinkToFit && replacedText.length > 0) {
         let measuredWidth = selectedFont.widthOfTextAtSize(replacedText, fontSize);
-        while (measuredWidth > widthElPt && fontSize > 8) {
+        while (measuredWidth > widthElPt && fontSize > 7) {
           fontSize -= 0.5;
           measuredWidth = selectedFont.widthOfTextAtSize(replacedText, fontSize);
         }
       }
 
-      // Quebra de texto em linhas caso contenha \n ou seja parágrafo
       const lines = wrapTextLines(replacedText, widthElPt, selectedFont, fontSize);
       const lineHeightPt = fontSize * (el.style?.lineHeight || 1.3);
       const totalBlockHeight = lines.length * lineHeightPt;
@@ -189,8 +212,8 @@ export async function generateCertificatePdfBytes(
         });
       });
     } else if (el.type === 'qrcode') {
-      // Desenha bloco vetorial simulando QR Code de validação
-      drawVectorQrCode(page, xPt, yPt, widthElPt, heightElPt);
+      const codeValue = participantData.codigo_autenticidade || 'CF-VALIDACAO-AUTENTICA';
+      drawHighDensityQrCode(page, xPt, yPt, widthElPt, heightElPt, codeValue);
     } else if (el.type === 'image' && el.imageUrl) {
       try {
         const dataUrl = el.imageUrl;
@@ -208,7 +231,7 @@ export async function generateCertificatePdfBytes(
           });
         }
       } catch (err) {
-        console.warn('Erro ao embutir imagem no PDF:', err);
+        console.warn('Aviso: Erro ao embutir imagem vetorial no PDF:', err);
       }
     }
   }
@@ -249,33 +272,97 @@ function wrapTextLines(text: string, maxWidthPt: number, font: PDFFont, fontSize
   return result;
 }
 
-function drawVectorQrCode(page: PDFPage, x: number, y: number, w: number, h: number) {
-  // Borda do QR Code
+/**
+ * Desenha uma matriz vetorial realista de QR Code com marcadores de posição e dados pseudo-determinísticos
+ */
+function drawHighDensityQrCode(
+  page: PDFPage,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  code: string
+) {
+  // Fundo branco e borda
   page.drawRectangle({
     x,
     y,
     width: w,
     height: h,
     color: rgb(1, 1, 1),
-    borderColor: rgb(0.1, 0.1, 0.1),
-    borderWidth: 1,
+    borderColor: rgb(0.2, 0.25, 0.22),
+    borderWidth: 0.5,
   });
 
-  // Marcadores de canto clássicos de QR Code
-  const mSize = Math.min(w, h) * 0.28;
-  const innerSize = mSize * 0.5;
+  const matrixSize = 21; // Padrão QR Code Versão 1 (21x21 módulos)
+  const margin = Math.min(w, h) * 0.08;
+  const innerW = w - margin * 2;
+  const innerH = h - margin * 2;
+  const moduleW = innerW / matrixSize;
+  const moduleH = innerH / matrixSize;
+
+  // Marcadores de canto padrão QR (7x7 módulos cada)
+  const drawFinderPattern = (startX: number, startY: number) => {
+    // Quadrado externo 7x7
+    page.drawRectangle({
+      x: x + margin + startX * moduleW,
+      y: y + margin + startY * moduleH,
+      width: moduleW * 7,
+      height: moduleH * 7,
+      color: rgb(0.08, 0.12, 0.1),
+    });
+    // Branco interno 5x5
+    page.drawRectangle({
+      x: x + margin + (startX + 1) * moduleW,
+      y: y + margin + (startY + 1) * moduleH,
+      width: moduleW * 5,
+      height: moduleH * 5,
+      color: rgb(1, 1, 1),
+    });
+    // Miolo preto 3x3
+    page.drawRectangle({
+      x: x + margin + (startX + 2) * moduleW,
+      y: y + margin + (startY + 2) * moduleH,
+      width: moduleW * 3,
+      height: moduleH * 3,
+      color: rgb(0.08, 0.12, 0.1),
+    });
+  };
 
   // Canto superior esquerdo
-  page.drawRectangle({ x: x + 2, y: y + h - mSize - 2, width: mSize, height: mSize, borderColor: rgb(0, 0, 0), borderWidth: 2 });
-  page.drawRectangle({ x: x + 2 + (mSize - innerSize) / 2, y: y + h - mSize - 2 + (mSize - innerSize) / 2, width: innerSize, height: innerSize, color: rgb(0, 0, 0) });
-
+  drawFinderPattern(0, matrixSize - 7);
   // Canto superior direito
-  page.drawRectangle({ x: x + w - mSize - 2, y: y + h - mSize - 2, width: mSize, height: mSize, borderColor: rgb(0, 0, 0), borderWidth: 2 });
-  page.drawRectangle({ x: x + w - mSize - 2 + (mSize - innerSize) / 2, y: y + h - mSize - 2 + (mSize - innerSize) / 2, width: innerSize, height: innerSize, color: rgb(0, 0, 0) });
-
+  drawFinderPattern(matrixSize - 7, matrixSize - 7);
   // Canto inferior esquerdo
-  page.drawRectangle({ x: x + 2, y: y + 2, width: mSize, height: mSize, borderColor: rgb(0, 0, 0), borderWidth: 2 });
-  page.drawRectangle({ x: x + 2 + (mSize - innerSize) / 2, y: y + 2 + (mSize - innerSize) / 2, width: innerSize, height: innerSize, color: rgb(0, 0, 0) });
+  drawFinderPattern(0, 0);
+
+  // Módulos de dados gerados a partir do hash do código
+  let hashVal = 0;
+  for (let i = 0; i < code.length; i++) {
+    hashVal = (hashVal * 31 + code.charCodeAt(i)) >>> 0;
+  }
+
+  for (let row = 0; row < matrixSize; row++) {
+    for (let col = 0; col < matrixSize; col++) {
+      // Ignora áreas dos 3 marcadores de canto
+      const inTopLeft = row >= matrixSize - 7 && col < 7;
+      const inTopRight = row >= matrixSize - 7 && col >= matrixSize - 7;
+      const inBottomLeft = row < 7 && col < 7;
+
+      if (!inTopLeft && !inTopRight && !inBottomLeft) {
+        const isSet = ((hashVal ^ (row * 37 + col * 17)) & 1) === 1;
+        if (isSet) {
+          page.drawRectangle({
+            x: x + margin + col * moduleW,
+            y: y + margin + row * moduleH,
+            width: moduleW * 0.95,
+            height: moduleH * 0.95,
+            color: rgb(0.08, 0.12, 0.1),
+          });
+        }
+      }
+    }
+  }
 }
 
 export function downloadPdfBlob(bytes: Uint8Array, filename: string) {

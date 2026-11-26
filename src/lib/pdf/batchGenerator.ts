@@ -1,6 +1,8 @@
 import JSZip from 'jszip';
 import { CertificateTemplate } from '@/types/certificate';
 import { generateCertificatePdfBytes } from './pdfExport';
+import { generateCertificateCode, computeSha256 } from '@/lib/crypto/codeGenerator';
+import { CertificateRegistry, RegisteredCertificate } from '@/lib/storage/certificateRegistry';
 
 export interface BatchProgress {
   current: number;
@@ -57,7 +59,8 @@ export function sanitizeFilename(name: string): string {
 }
 
 /**
- * Gera certificados em lote 100% no navegador e compacta em um arquivo ZIP
+ * Gera certificados em lote 100% no navegador e compacta em um arquivo ZIP.
+ * Registra os metadados públicos no CertificateRegistry (sem CPF).
  */
 export async function generateBatchCertificates({
   template,
@@ -81,6 +84,9 @@ export async function generateBatchCertificates({
     arquivo: string;
   }> = [];
 
+  const registeredCerts: RegisteredCertificate[] = [];
+  const usedFilenames = new Map<string, number>();
+
   for (let i = 0; i < total; i++) {
     if (signal?.aborted) {
       throw new Error('A geração do lote foi cancelada pelo usuário.');
@@ -100,53 +106,90 @@ export async function generateBatchCertificates({
       participantData[tag] = val;
     });
 
-    // Se a tag codigo_autenticidade não veio na planilha, gera código único
+    // Gera código criptográfico com alta entropia se não vier na planilha
     if (!participantData.codigo_autenticidade) {
       const year = new Date().getFullYear();
-      const randPart = Math.random().toString(36).substring(2, 6).toUpperCase();
-      const numPart = String(rowIndex).padStart(4, '0');
-      participantData.codigo_autenticidade = `CERT-${year}-${numPart}-${randPart}`;
+      participantData.codigo_autenticidade = generateCertificateCode(year);
     }
 
     const nome = participantData.nome_colaborador || `Participante_${rowIndex}`;
+    const curso = participantData.nome_curso || template.name;
 
     onProgress?.({
       current: rowIndex,
       total,
       currentItem: nome,
-      percentage: Math.round((rowIndex / total) * 90), // primeiros 90% para renderização
+      percentage: Math.round((rowIndex / total) * 90),
     });
 
     try {
       // Gera bytes do PDF com pdf-lib
       const pdfBytes = await generateCertificatePdfBytes(template, participantData);
 
-      // Define nome do arquivo
+      // Define nome do arquivo seguro
       let baseFilename = filenamePattern;
       Object.entries(participantData).forEach(([tag, val]) => {
         baseFilename = baseFilename.replace(new RegExp(`\\{${tag}\\}`, 'g'), val);
       });
       baseFilename = baseFilename.replace('{index}', String(rowIndex));
 
-      const cleanFileName = `${sanitizeFilename(baseFilename) || `Certificado_${rowIndex}`}.pdf`;
+      const rawSanitized = sanitizeFilename(baseFilename) || `Certificado_${rowIndex}`;
+      let finalFileName = `${rawSanitized}.pdf`;
 
-      certsFolder?.file(cleanFileName, pdfBytes);
+      // Previne colisão e sobrescrita de arquivos com nomes idênticos no ZIP
+      if (usedFilenames.has(finalFileName)) {
+        const count = (usedFilenames.get(finalFileName) || 1) + 1;
+        usedFilenames.set(finalFileName, count);
+        finalFileName = `${rawSanitized}_${count}.pdf`;
+      } else {
+        usedFilenames.set(finalFileName, 1);
+      }
+
+      certsFolder?.file(finalFileName, pdfBytes);
       successCount++;
 
       summaryRows.push({
         codigo: participantData.codigo_autenticidade,
         nome,
-        curso: participantData.nome_curso || template.name,
-        arquivo: cleanFileName,
+        curso,
+        arquivo: finalFileName,
+      });
+
+      // Calcula hash de integridade para registro de verificação
+      const hashPayload = `${participantData.codigo_autenticidade}|${nome}|${curso}|${participantData.carga_horaria || ''}|${participantData.data_emissao || ''}`;
+      const docHash = await computeSha256(hashPayload);
+
+      // Registra metadados públicos (NUNCA armazena CPF nem dados sensíveis)
+      registeredCerts.push({
+        code: participantData.codigo_autenticidade,
+        documentHash: docHash,
+        recipientName: nome,
+        courseName: curso,
+        workloadHours: participantData.carga_horaria || 'Carga Horária Conforme Programa',
+        completionDate: participantData.data_realizacao || new Date().toLocaleDateString('pt-BR'),
+        issueDate: participantData.data_emissao || new Date().toLocaleDateString('pt-BR'),
+        institutionName: participantData.instituicao_ensino || 'Instituição Certificadora Registrada',
+        instructorName: participantData.instrutor || 'Responsável Técnico / Instrutor',
+        companyName: participantData.nome_empresa || 'Empresa Empregadora',
+        location: participantData.cidade_estado || 'Brasil',
+        status: 'valid',
+        createdAt: new Date().toISOString(),
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erro na renderização';
+      const msg = err instanceof Error ? err.message : 'Erro na renderização do PDF';
       errors.push({ row: rowIndex, name: nome, error: msg });
     }
 
-    // Pequeno intervalo assíncrono para permitir atualização fluida da UI sem travar o browser
-    if (i % 5 === 0) {
-      await new Promise((r) => setTimeout(r, 0));
+    // Cede a thread do navegador a cada iteração para que a UI e a barra de progresso fluam em tempo real
+    await new Promise((r) => setTimeout(r, 0));
+  }
+
+  // Persiste todos os certificados válidos no registro público de verificação
+  if (registeredCerts.length > 0) {
+    try {
+      await CertificateRegistry.registerBatch(registeredCerts);
+    } catch (regErr) {
+      console.warn('Aviso: Falha ao persistir certificados no registro de autenticidade:', regErr);
     }
   }
 
@@ -163,7 +206,7 @@ export async function generateBatchCertificates({
   onProgress?.({
     current: total,
     total,
-    currentItem: 'Compactando arquivo ZIP...',
+    currentItem: 'Compactando pacote ZIP...',
     percentage: 95,
   });
 
@@ -177,7 +220,7 @@ export async function generateBatchCertificates({
       onProgress?.({
         current: total,
         total,
-        currentItem: 'Finalizando download compactado...',
+        currentItem: 'Finalizando download...',
         percentage: 90 + Math.round(metadata.percent * 0.1),
       });
     }
