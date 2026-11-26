@@ -67,4 +67,5 @@ storage_data/
 saida/*.docx
 saida/*.pdf
 saida/*.zip
+.playwright-mcp/
 
