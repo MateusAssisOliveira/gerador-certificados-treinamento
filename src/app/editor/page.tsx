@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { Layers, Sliders, Maximize2, X } from 'lucide-react';
 import { EditorHeader } from '@/components/editor/EditorHeader';
 import { ElementsSidebar } from '@/components/editor/ElementsSidebar';
 import { CertificateCanvas } from '@/components/editor/CertificateCanvas';
 import { PropertyInspector } from '@/components/editor/PropertyInspector';
 import { LivePreviewModal } from '@/components/library/LivePreviewModal';
 import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
-import { CertificateTemplate, CanvasElement, Orientation } from '@/types/certificate';
+import { CertificateTemplate, CanvasElement } from '@/types/certificate';
 import { TemplateStorage } from '@/lib/storage/templateStorage';
 import { INITIAL_PRESETS } from '@/lib/constants/presets';
 import { generateCertificatePdfBytes, downloadPdfBlob } from '@/lib/pdf/pdfExport';
@@ -16,7 +17,6 @@ import { MOCK_PARTICIPANTS } from '@/lib/constants/variables';
 
 function CertificateStudioInner() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const templateId = searchParams.get('id');
 
   // Active Template State
@@ -25,7 +25,6 @@ function CertificateStudioInner() {
       const found = TemplateStorage.getById(templateId);
       if (found) return JSON.parse(JSON.stringify(found));
     }
-    // Default template (NR-20 preset as starting point)
     return JSON.parse(JSON.stringify(INITIAL_PRESETS[0]));
   });
 
@@ -35,10 +34,28 @@ function CertificateStudioInner() {
   const [isPreviewOpen, setIsPreviewOpen] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [mobileDrawer, setMobileDrawer] = useState<'none' | 'elements' | 'properties'>('none');
 
   // History stack for Undo / Redo
   const [history, setHistory] = useState<CertificateTemplate[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
+
+  // Responsive default zoom on mobile / tablet
+  useEffect(() => {
+    const updateZoomForViewport = () => {
+      if (window.innerWidth < 640) {
+        setZoom(0.35);
+      } else if (window.innerWidth < 1024) {
+        setZoom(0.6);
+      } else {
+        setZoom(0.85);
+      }
+    };
+
+    updateZoomForViewport();
+    window.addEventListener('resize', updateZoomForViewport);
+    return () => window.removeEventListener('resize', updateZoomForViewport);
+  }, []);
 
   const addToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
     const newToast: ToastMessage = {
@@ -57,7 +74,7 @@ function CertificateStudioInner() {
   const pushHistory = (newTemplate: CertificateTemplate) => {
     setHistory((prev) => {
       const currentSlice = prev.slice(0, historyIndex + 1);
-      return [...currentSlice, JSON.parse(JSON.stringify(newTemplate))].slice(-30); // max 30 states
+      return [...currentSlice, JSON.parse(JSON.stringify(newTemplate))].slice(-30);
     });
     setHistoryIndex((prev) => Math.min(prev + 1, 29));
     setIsDirty(true);
@@ -65,18 +82,21 @@ function CertificateStudioInner() {
 
   // Initial load if templateId changes
   useEffect(() => {
-    if (templateId) {
-      const found = TemplateStorage.getById(templateId);
-      if (found) {
-        setTemplate(JSON.parse(JSON.stringify(found)));
-        setHistory([JSON.parse(JSON.stringify(found))]);
+    const timer = setTimeout(() => {
+      if (templateId) {
+        const found = TemplateStorage.getById(templateId);
+        if (found) {
+          setTemplate(JSON.parse(JSON.stringify(found)));
+          setHistory([JSON.parse(JSON.stringify(found))]);
+          setHistoryIndex(0);
+          setIsDirty(false);
+        }
+      } else {
+        setHistory([JSON.parse(JSON.stringify(INITIAL_PRESETS[0]))]);
         setHistoryIndex(0);
-        setIsDirty(false);
       }
-    } else {
-      setHistory([JSON.parse(JSON.stringify(INITIAL_PRESETS[0]))]);
-      setHistoryIndex(0);
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [templateId]);
 
   // Handle Undo
@@ -102,12 +122,12 @@ function CertificateStudioInner() {
   }, [history, historyIndex]);
 
   // Save handler
-  const handleSave = () => {
+  const handleSave = useCallback(() => {
     const saved = TemplateStorage.save(template);
     setTemplate(saved);
     setIsDirty(false);
     addToast(`Modelo "${saved.name}" salvo com sucesso!`, 'success');
-  };
+  }, [template]);
 
   // Global keyboard shortcuts (Ctrl+S, Ctrl+Z, Ctrl+Y)
   useEffect(() => {
@@ -130,7 +150,7 @@ function CertificateStudioInner() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleUndo, handleRedo, template]);
+  }, [handleUndo, handleRedo, handleSave]);
 
   // Element actions
   const handleAddElement = (partialEl: Partial<CanvasElement>) => {
@@ -138,32 +158,28 @@ function CertificateStudioInner() {
     const pageWidthMm = isLandscape ? 297 : 210;
     const pageHeightMm = isLandscape ? 210 : 297;
 
-    const elWidth = partialEl.widthMm || 80;
-    const elHeight = partialEl.heightMm || 15;
+    const widthMm = partialEl.widthMm || 80;
+    const heightMm = partialEl.heightMm || 20;
+
+    const maxZ = template.elements.reduce((max, el) => Math.max(max, el.zIndex), 0);
 
     const newElement: CanvasElement = {
       id: `el-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       type: partialEl.type || 'text',
       name: partialEl.name || 'Novo Elemento',
-      xMm: Math.round((pageWidthMm - elWidth) / 2),
-      yMm: Math.round((pageHeightMm - elHeight) / 2),
-      widthMm: elWidth,
-      heightMm: elHeight,
-      zIndex: template.elements.length + 1,
-      content: partialEl.content || 'Novo Texto',
+      xMm: partialEl.xMm ?? Math.round((pageWidthMm - widthMm) / 2),
+      yMm: partialEl.yMm ?? Math.round((pageHeightMm - heightMm) / 2),
+      widthMm,
+      heightMm,
+      zIndex: maxZ + 1,
+      content: partialEl.content,
       variableTag: partialEl.variableTag,
-      style: partialEl.style || {
-        fontFamily: 'Inter',
-        fontSize: 12,
-        fontWeight: '400',
-        color: '#1E293B',
-        textAlign: 'center',
-        lineHeight: 1.3,
-        letterSpacing: 0,
-      },
-      border: partialEl.border,
-      frameType: partialEl.frameType,
       imageUrl: partialEl.imageUrl,
+      frameType: partialEl.frameType,
+      style: partialEl.style,
+      border: partialEl.border,
+      hidden: false,
+      locked: false,
     };
 
     const updatedTemplate = {
@@ -172,9 +188,9 @@ function CertificateStudioInner() {
     };
 
     setTemplate(updatedTemplate);
-    setSelectedElementId(newElement.id);
     pushHistory(updatedTemplate);
-    addToast(`Elemento "${newElement.name}" inserido no centro.`, 'info');
+    setSelectedElementId(newElement.id);
+    addToast(`Elemento "${newElement.name}" adicionado.`, 'info');
   };
 
   const handleUpdateElement = (id: string, updates: Partial<CanvasElement>) => {
@@ -195,7 +211,7 @@ function CertificateStudioInner() {
   };
 
   const handleDeleteElement = (id: string) => {
-    const target = template.elements.find((el) => el.id === id);
+    const found = template.elements.find((el) => el.id === id);
     const updatedElements = template.elements.filter((el) => el.id !== id);
 
     const updatedTemplate = {
@@ -204,22 +220,27 @@ function CertificateStudioInner() {
     };
 
     setTemplate(updatedTemplate);
-    if (selectedElementId === id) setSelectedElementId(null);
     pushHistory(updatedTemplate);
-    addToast(`Elemento "${target?.name || ''}" removido.`, 'info');
+    if (selectedElementId === id) {
+      setSelectedElementId(null);
+    }
+    if (found) {
+      addToast(`Elemento "${found.name}" removido.`, 'info');
+    }
   };
 
   const handleDuplicateElement = (id: string) => {
-    const original = template.elements.find((el) => el.id === id);
-    if (!original) return;
+    const target = template.elements.find((el) => el.id === id);
+    if (!target) return;
 
+    const maxZ = template.elements.reduce((max, el) => Math.max(max, el.zIndex), 0);
     const duplicated: CanvasElement = {
-      ...JSON.parse(JSON.stringify(original)),
+      ...JSON.parse(JSON.stringify(target)),
       id: `el-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      name: `${original.name} (Cópia)`,
-      xMm: Math.min(270, original.xMm + 8),
-      yMm: Math.min(180, original.yMm + 8),
-      zIndex: template.elements.length + 1,
+      name: `${target.name} (Cópia)`,
+      xMm: target.xMm + 5,
+      yMm: target.yMm + 5,
+      zIndex: maxZ + 1,
     };
 
     const updatedTemplate = {
@@ -228,9 +249,9 @@ function CertificateStudioInner() {
     };
 
     setTemplate(updatedTemplate);
-    setSelectedElementId(duplicated.id);
     pushHistory(updatedTemplate);
-    addToast(`Elemento duplicado.`, 'info');
+    setSelectedElementId(duplicated.id);
+    addToast(`Elemento "${target.name}" duplicado.`, 'info');
   };
 
   const handleReorderElement = (id: string, direction: 'up' | 'down') => {
@@ -263,7 +284,6 @@ function CertificateStudioInner() {
     pushHistory(updatedTemplate);
   };
 
-  // Export PDF test
   const handleExportPdf = async () => {
     setIsExporting(true);
     try {
@@ -271,7 +291,7 @@ function CertificateStudioInner() {
       const pdfBytes = await generateCertificatePdfBytes(template, mockData);
       const filename = `${template.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.pdf`;
       downloadPdfBlob(pdfBytes, filename);
-      addToast('PDF vetorial gerado e baixado com sucesso!', 'success');
+      addToast('PDF vetorial gerado com sucesso!', 'success');
     } catch (e) {
       console.error(e);
       addToast('Erro ao exportar PDF', 'error');
@@ -286,7 +306,7 @@ function CertificateStudioInner() {
   const pageHeightMm = isLandscape ? 210 : 297;
 
   return (
-    <div className="h-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden selection:bg-amber-400 selection:text-slate-950">
+    <div className="h-screen flex flex-col bg-surface-canvas text-text overflow-hidden selection:bg-brand-soft selection:text-brand">
       {/* Top Bar */}
       <EditorHeader
         templateName={template.name}
@@ -310,8 +330,8 @@ function CertificateStudioInner() {
         }}
         zoom={zoom}
         onZoomIn={() => setZoom((z) => Math.min(1.5, Math.round((z + 0.1) * 10) / 10))}
-        onZoomOut={() => setZoom((z) => Math.max(0.4, Math.round((z - 0.1) * 10) / 10))}
-        onZoomFit={() => setZoom(0.85)}
+        onZoomOut={() => setZoom((z) => Math.max(0.25, Math.round((z - 0.1) * 10) / 10))}
+        onZoomFit={() => setZoom(window.innerWidth < 640 ? 0.35 : 0.85)}
         canUndo={historyIndex > 0}
         canRedo={historyIndex < history.length - 1}
         onUndo={handleUndo}
@@ -323,77 +343,204 @@ function CertificateStudioInner() {
         isExporting={isExporting}
       />
 
-      {/* 3-Column Studio Workspace */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left: Elements, Layers & Background */}
-        <ElementsSidebar
-          onAddElement={handleAddElement}
-          elements={template.elements}
-          selectedElementId={selectedElementId}
-          onSelectElement={setSelectedElementId}
-          onUpdateElement={handleUpdateElement}
-          onDeleteElement={handleDeleteElement}
-          onDuplicateElement={handleDuplicateElement}
-          onReorderElement={handleReorderElement}
-          backgroundColor={template.background.color || '#FFFFFF'}
-          onBackgroundColorChange={(color) => {
-            const upd = { ...template, background: { ...template.background, color } };
-            setTemplate(upd);
-            pushHistory(upd);
-          }}
-          backgroundImageUrl={template.background.imageUrl}
-          onBackgroundImageChange={(url) => {
-            const upd = {
-              ...template,
-              background: {
-                ...template.background,
-                type: url ? ('image' as const) : ('color' as const),
-                imageUrl: url,
-              },
-            };
-            setTemplate(upd);
-            pushHistory(upd);
-            addToast(url ? 'Imagem de fundo importada com sucesso.' : 'Fundo removido.', 'info');
-          }}
-          onLoadPreset={(preset) => {
-            const loaded = {
-              ...JSON.parse(JSON.stringify(preset)),
-              id: template.id, // preserves current model ID
-              name: template.name, // preserves current model name
-            };
-            setTemplate(loaded);
-            pushHistory(loaded);
-            addToast(`Modelo predefinido "${preset.name}" carregado.`, 'success');
-          }}
-        />
+      {/* Studio Workspace */}
+      <div className="flex-1 flex overflow-hidden relative">
+        {/* Left: Elements, Layers & Background (Desktop permanent, Mobile drawer) */}
+        <div className="hidden lg:flex h-full shrink-0">
+          <ElementsSidebar
+            onAddElement={handleAddElement}
+            elements={template.elements}
+            selectedElementId={selectedElementId}
+            onSelectElement={setSelectedElementId}
+            onUpdateElement={handleUpdateElement}
+            onDeleteElement={handleDeleteElement}
+            onDuplicateElement={handleDuplicateElement}
+            onReorderElement={handleReorderElement}
+            backgroundColor={template.background.color || '#FFFFFF'}
+            onBackgroundColorChange={(color) => {
+              const upd = { ...template, background: { ...template.background, color } };
+              setTemplate(upd);
+              pushHistory(upd);
+            }}
+            backgroundImageUrl={template.background.imageUrl}
+            onBackgroundImageChange={(url) => {
+              const upd = {
+                ...template,
+                background: {
+                  ...template.background,
+                  type: url ? ('image' as const) : ('color' as const),
+                  imageUrl: url,
+                },
+              };
+              setTemplate(upd);
+              pushHistory(upd);
+              addToast(url ? 'Imagem de fundo importada com sucesso.' : 'Fundo removido.', 'info');
+            }}
+            onLoadPreset={(preset) => {
+              const loaded = {
+                ...JSON.parse(JSON.stringify(preset)),
+                id: template.id,
+                name: template.name,
+              };
+              setTemplate(loaded);
+              pushHistory(loaded);
+              addToast(`Modelo predefinido "${preset.name}" carregado.`, 'success');
+            }}
+          />
+        </div>
 
         {/* Center: Live Interactive A4 Canvas */}
-        <CertificateCanvas
-          orientation={template.orientation}
-          backgroundColor={template.background.color || '#FFFFFF'}
-          backgroundImageUrl={template.background.imageUrl}
-          elements={template.elements}
-          selectedElementId={selectedElementId}
-          onSelectElement={setSelectedElementId}
-          onUpdateElement={handleUpdateElement}
-          onDeleteElement={handleDeleteElement}
-          onDuplicateElement={handleDuplicateElement}
-          zoom={zoom}
-        />
+        <div className="flex-1 h-full overflow-hidden flex flex-col">
+          <CertificateCanvas
+            orientation={template.orientation}
+            backgroundColor={template.background.color || '#FFFFFF'}
+            backgroundImageUrl={template.background.imageUrl}
+            elements={template.elements}
+            selectedElementId={selectedElementId}
+            onSelectElement={setSelectedElementId}
+            onUpdateElement={handleUpdateElement}
+            onDeleteElement={handleDeleteElement}
+            onDuplicateElement={handleDuplicateElement}
+            zoom={zoom}
+          />
+        </div>
 
-        {/* Right: Property Inspector of Selected Element */}
-        <PropertyInspector
-          element={selectedElement}
-          onUpdate={(updates) => {
-            if (selectedElementId) {
-              handleUpdateElement(selectedElementId, updates);
-            }
-          }}
-          onDuplicate={handleDuplicateElement}
-          onDelete={handleDeleteElement}
-          pageWidthMm={pageWidthMm}
-          pageHeightMm={pageHeightMm}
-        />
+        {/* Right: Property Inspector (Desktop permanent, Mobile drawer) */}
+        <div className="hidden lg:flex h-full shrink-0">
+          <PropertyInspector
+            element={selectedElement}
+            onUpdate={(updates) => {
+              if (selectedElementId) {
+                handleUpdateElement(selectedElementId, updates);
+              }
+            }}
+            onDuplicate={handleDuplicateElement}
+            onDelete={handleDeleteElement}
+            pageWidthMm={pageWidthMm}
+            pageHeightMm={pageHeightMm}
+          />
+        </div>
+
+        {/* Mobile / Tablet Bottom Drawer Modal */}
+        {mobileDrawer !== 'none' && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-xs animate-in fade-in"
+          >
+            <div className="w-full max-h-[80vh] bg-surface rounded-t-2xl border-t border-border flex flex-col overflow-hidden shadow-2xl">
+              <div className="p-3 border-b border-border flex items-center justify-between bg-surface-2">
+                <span className="text-xs font-bold text-text">
+                  {mobileDrawer === 'elements' ? 'Elementos & Camadas' : 'Propriedades do Elemento'}
+                </span>
+                <button
+                  onClick={() => setMobileDrawer('none')}
+                  className="p-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto">
+                {mobileDrawer === 'elements' ? (
+                  <ElementsSidebar
+                    onAddElement={(el) => {
+                      handleAddElement(el);
+                      setMobileDrawer('none');
+                    }}
+                    elements={template.elements}
+                    selectedElementId={selectedElementId}
+                    onSelectElement={(id) => {
+                      setSelectedElementId(id);
+                      if (id) setMobileDrawer('properties');
+                    }}
+                    onUpdateElement={handleUpdateElement}
+                    onDeleteElement={handleDeleteElement}
+                    onDuplicateElement={handleDuplicateElement}
+                    onReorderElement={handleReorderElement}
+                    backgroundColor={template.background.color || '#FFFFFF'}
+                    onBackgroundColorChange={(color) => {
+                      const upd = { ...template, background: { ...template.background, color } };
+                      setTemplate(upd);
+                      pushHistory(upd);
+                    }}
+                    backgroundImageUrl={template.background.imageUrl}
+                    onBackgroundImageChange={(url) => {
+                      const upd = {
+                        ...template,
+                        background: {
+                          ...template.background,
+                          type: url ? ('image' as const) : ('color' as const),
+                          imageUrl: url,
+                        },
+                      };
+                      setTemplate(upd);
+                      pushHistory(upd);
+                    }}
+                    onLoadPreset={(preset) => {
+                      const loaded = {
+                        ...JSON.parse(JSON.stringify(preset)),
+                        id: template.id,
+                        name: template.name,
+                      };
+                      setTemplate(loaded);
+                      pushHistory(loaded);
+                      setMobileDrawer('none');
+                    }}
+                  />
+                ) : (
+                  <PropertyInspector
+                    element={selectedElement}
+                    onUpdate={(updates) => {
+                      if (selectedElementId) {
+                        handleUpdateElement(selectedElementId, updates);
+                      }
+                    }}
+                    onDuplicate={handleDuplicateElement}
+                    onDelete={handleDeleteElement}
+                    pageWidthMm={pageWidthMm}
+                    pageHeightMm={pageHeightMm}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Bottom Navigation Toolbar */}
+      <div className="lg:hidden h-12 border-t border-border bg-surface px-4 flex items-center justify-around z-20">
+        <button
+          onClick={() => setMobileDrawer((cur) => (cur === 'elements' ? 'none' : 'elements'))}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            mobileDrawer === 'elements'
+              ? 'bg-brand-soft text-brand'
+              : 'text-text-muted hover:text-text'
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          <span>Elementos</span>
+        </button>
+
+        <button
+          onClick={() => setMobileDrawer((cur) => (cur === 'properties' ? 'none' : 'properties'))}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            mobileDrawer === 'properties'
+              ? 'bg-brand-soft text-brand'
+              : 'text-text-muted hover:text-text'
+          }`}
+        >
+          <Sliders className="w-4 h-4" />
+          <span>Propriedades {selectedElement ? '•' : ''}</span>
+        </button>
+
+        <button
+          onClick={() => setZoom((z) => (z < 0.6 ? 0.85 : 0.35))}
+          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-text-muted hover:text-text flex items-center gap-1.5"
+        >
+          <Maximize2 className="w-4 h-4" />
+          <span>{Math.round(zoom * 100)}%</span>
+        </button>
       </div>
 
       {/* Realistic Live Preview Modal */}
@@ -415,10 +562,10 @@ export default function CertificateStudioPage() {
   return (
     <Suspense
       fallback={
-        <div className="h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
+        <div className="h-screen bg-bg flex items-center justify-center text-text-muted text-sm">
           <div className="flex flex-col items-center gap-3">
-            <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
-            <p>Carregando Estúdio Visual de Certificados...</p>
+            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+            <p className="text-xs">Carregando Estúdio de Certificados...</p>
           </div>
         </div>
       }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { CanvasElement, Orientation } from '@/types/certificate';
 
 interface CertificateCanvasProps {
@@ -36,7 +36,7 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
   const widthMm = isLandscape ? 297 : 210;
   const heightMm = isLandscape ? 210 : 297;
 
-  // 1 mm in baseline screen pixels at 100% zoom (approximately 3.78 px per mm for standard 96 DPI screen)
+  // 1 mm in baseline screen pixels at 100% zoom (~3.6 px per mm)
   const PX_PER_MM = 3.6;
 
   const canvasWidthPx = widthMm * PX_PER_MM;
@@ -62,7 +62,6 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
   // Keyboard controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if user is typing in an input or textarea
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName)) {
         return;
       }
@@ -96,16 +95,15 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedElement, widthMm, heightMm, onDeleteElement, onDuplicateElement, onUpdateElement]);
 
-  // Mouse Move & Mouse Up handlers for smooth dragging and resizing
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
+  // Pointer Move & Pointer Up handlers (Touch + Mouse unified)
+  const handlePointerMove = useCallback(
+    (e: PointerEvent) => {
       if (!isDragging && !activeHandle) return;
       if (!selectedElement) return;
 
       const deltaScreenX = e.clientX - dragStart.x;
       const deltaScreenY = e.clientY - dragStart.y;
 
-      // Convert screen pixel delta to millimeter delta accounting for zoom
       const deltaMmX = deltaScreenX / (PX_PER_MM * zoom);
       const deltaMmY = deltaScreenY / (PX_PER_MM * zoom);
 
@@ -140,7 +138,6 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
           yMm: Math.round(newY * 10) / 10,
         });
       } else if (activeHandle) {
-        // Resizing logic
         let newX = elementStart.xMm;
         let newY = elementStart.yMm;
         let newW = elementStart.wMm;
@@ -174,27 +171,32 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
           heightMm: Math.round(newH * 10) / 10,
         });
       }
-    };
+    },
+    [isDragging, activeHandle, dragStart, elementStart, selectedElement, zoom, widthMm, heightMm, onUpdateElement]
+  );
 
-    const handleMouseUp = () => {
-      setIsDragging(false);
-      setActiveHandle(null);
-      setSnapX(null);
-      setSnapY(null);
-    };
+  const handlePointerUp = useCallback(() => {
+    setIsDragging(false);
+    setActiveHandle(null);
+    setSnapX(null);
+    setSnapY(null);
+  }, []);
 
+  useEffect(() => {
     if (isDragging || activeHandle) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', handlePointerUp);
+      window.addEventListener('pointercancel', handlePointerUp);
     }
 
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [isDragging, activeHandle, dragStart, elementStart, selectedElement, zoom, widthMm, heightMm, onUpdateElement]);
+  }, [isDragging, activeHandle, handlePointerMove, handlePointerUp]);
 
-  const handleElementMouseDown = (e: React.MouseEvent, el: CanvasElement) => {
+  const handleElementPointerDown = (e: React.PointerEvent, el: CanvasElement) => {
     e.stopPropagation();
     if (el.locked) {
       onSelectElement(el.id);
@@ -207,7 +209,7 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
     setElementStart({ xMm: el.xMm, yMm: el.yMm, wMm: el.widthMm, hMm: el.heightMm });
   };
 
-  const handleResizeMouseDown = (e: React.MouseEvent, handle: ResizeHandle) => {
+  const handleResizePointerDown = (e: React.PointerEvent, handle: ResizeHandle) => {
     e.stopPropagation();
     if (!selectedElement || selectedElement.locked) return;
 
@@ -225,7 +227,8 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
     <div
       ref={containerRef}
       onClick={() => onSelectElement(null)}
-      className="flex-1 h-[calc(100vh-3.5rem)] overflow-auto studio-canvas-bg flex items-center justify-center p-8 select-none relative"
+      className="flex-1 h-full overflow-auto studio-canvas-bg flex items-center justify-center p-4 sm:p-8 select-none relative"
+      style={{ touchAction: 'pan-x pan-y' }}
     >
       {/* Scaled Certificate Paper */}
       <div
@@ -241,29 +244,29 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
         {backgroundImageUrl && (
           <img
             src={backgroundImageUrl}
-            alt="Background Overlay"
+            alt="Fundo do Certificado"
             className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
           />
         )}
 
-        {/* Safety Margin Guide (15mm) */}
+        {/* Safety Margin Guide (12mm) */}
         <div
-          className="absolute inset-0 border border-dashed border-slate-300/40 pointer-events-none"
+          className="absolute inset-0 border border-dashed border-border pointer-events-none"
           style={{
             margin: `${12 * PX_PER_MM}px`,
           }}
         />
 
-        {/* Snap-to-center Guide Lines */}
+        {/* Snap-to-center Guide Lines in Brand Green */}
         {snapX !== null && (
           <div
-            className="absolute top-0 bottom-0 w-0.5 bg-amber-400 z-50 pointer-events-none shadow-[0_0_8px_#f59e0b]"
+            className="absolute top-0 bottom-0 w-0.5 bg-brand z-50 pointer-events-none shadow-[0_0_8px_#0F4C3A]"
             style={{ left: `${snapX * PX_PER_MM}px` }}
           />
         )}
         {snapY !== null && (
           <div
-            className="absolute left-0 right-0 h-0.5 bg-amber-400 z-50 pointer-events-none shadow-[0_0_8px_#f59e0b]"
+            className="absolute left-0 right-0 h-0.5 bg-brand z-50 pointer-events-none shadow-[0_0_8px_#0F4C3A]"
             style={{ top: `${snapY * PX_PER_MM}px` }}
           />
         )}
@@ -281,11 +284,11 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
           return (
             <div
               key={el.id}
-              onMouseDown={(e) => handleElementMouseDown(e, el)}
+              onPointerDown={(e) => handleElementPointerDown(e, el)}
               className={`absolute group cursor-move select-none transition-shadow ${
                 isSelected
-                  ? 'ring-2 ring-amber-400 shadow-xl shadow-amber-400/20 z-40'
-                  : 'hover:ring-1 hover:ring-amber-400/50'
+                  ? 'ring-2 ring-brand shadow-lg shadow-brand/10 z-40'
+                  : 'hover:ring-1 hover:ring-brand/40'
               }`}
               style={{
                 left: `${leftPx}px`,
@@ -293,6 +296,7 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
                 width: `${widthPx}px`,
                 height: `${heightPx}px`,
                 zIndex: isSelected ? 40 : el.zIndex,
+                touchAction: 'none',
               }}
             >
               {/* Element Content based on Type */}
@@ -301,7 +305,7 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
                   className="w-full h-full pointer-events-none"
                   style={{
                     borderWidth: `${el.border?.borderWidth || 1}px`,
-                    borderColor: el.border?.borderColor || '#B8860B',
+                    borderColor: el.border?.borderColor || '#0F4C3A',
                     borderStyle: el.border?.borderStyle || 'solid',
                     borderRadius: `${el.border?.borderRadius || 0}px`,
                     backgroundColor: el.border?.borderWidth === 0 ? el.border.borderColor : 'transparent',
@@ -312,7 +316,7 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
                       className="w-full h-full p-1"
                       style={{
                         borderWidth: '1px',
-                        borderColor: el.border?.borderColor || '#B8860B',
+                        borderColor: el.border?.borderColor || '#0F4C3A',
                         borderStyle: 'solid',
                       }}
                     />
@@ -325,7 +329,7 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
                   className="w-full pointer-events-none"
                   style={{
                     height: `${el.border?.borderWidth || 1}px`,
-                    backgroundColor: el.border?.borderColor || '#94A3B8',
+                    backgroundColor: el.border?.borderColor || '#CFE0D8',
                     marginTop: `${heightPx / 2}px`,
                   }}
                 />
@@ -334,7 +338,7 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
               {(el.type === 'text' || el.type === 'variable') && (
                 <div
                   className={`w-full h-full flex items-center overflow-hidden pointer-events-none ${
-                    el.type === 'variable' ? 'bg-amber-400/10 rounded px-1' : ''
+                    el.type === 'variable' ? 'bg-brand-soft/60 rounded px-1' : ''
                   }`}
                   style={{
                     justifyContent:
@@ -350,7 +354,7 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
                       fontFamily: el.style?.fontFamily || 'Inter',
                       fontSize: `${(el.style?.fontSize || 12) * 1.33}px`,
                       fontWeight: el.style?.fontWeight || '400',
-                      color: el.style?.color || '#0F172A',
+                      color: el.style?.color || '#142420',
                       textAlign: el.style?.textAlign || 'left',
                       lineHeight: el.style?.lineHeight || 1.3,
                       letterSpacing: `${el.style?.letterSpacing || 0}px`,
@@ -366,10 +370,10 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
               )}
 
               {el.type === 'qrcode' && (
-                <div className="w-full h-full bg-white border border-slate-300 p-1 flex items-center justify-center rounded shadow-sm pointer-events-none">
-                  <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center text-white">
-                    <span className="text-[9px] font-bold">QR CODE</span>
-                    <span className="text-[6px] text-slate-400">VALIDAÇÃO</span>
+                <div className="w-full h-full bg-white border border-border p-1 flex items-center justify-center rounded shadow-xs pointer-events-none">
+                  <div className="w-full h-full bg-surface-2 border border-dashed border-border flex flex-col items-center justify-center text-text">
+                    <span className="text-[8px] font-bold text-brand">QR CODE</span>
+                    <span className="text-[6px] text-text-muted">VALIDAÇÃO</span>
                   </div>
                 </div>
               )}
@@ -386,36 +390,44 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
               {isSelected && !el.locked && (
                 <>
                   <div
-                    onMouseDown={(e) => handleResizeMouseDown(e, 'nw')}
-                    className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-amber-500 rounded-full cursor-nwse-resize z-50 shadow-sm"
+                    onPointerDown={(e) => handleResizePointerDown(e, 'nw')}
+                    className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-nwse-resize z-50 shadow-xs"
+                    style={{ touchAction: 'none' }}
                   />
                   <div
-                    onMouseDown={(e) => handleResizeMouseDown(e, 'n')}
-                    className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white border-2 border-amber-500 rounded-full cursor-ns-resize z-50 shadow-sm"
+                    onPointerDown={(e) => handleResizePointerDown(e, 'n')}
+                    className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-ns-resize z-50 shadow-xs"
+                    style={{ touchAction: 'none' }}
                   />
                   <div
-                    onMouseDown={(e) => handleResizeMouseDown(e, 'ne')}
-                    className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-amber-500 rounded-full cursor-nesw-resize z-50 shadow-sm"
+                    onPointerDown={(e) => handleResizePointerDown(e, 'ne')}
+                    className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-nesw-resize z-50 shadow-xs"
+                    style={{ touchAction: 'none' }}
                   />
                   <div
-                    onMouseDown={(e) => handleResizeMouseDown(e, 'e')}
-                    className="absolute top-1/2 -translate-y-1/2 -right-1.5 w-3 h-3 bg-white border-2 border-amber-500 rounded-full cursor-ew-resize z-50 shadow-sm"
+                    onPointerDown={(e) => handleResizePointerDown(e, 'e')}
+                    className="absolute top-1/2 -translate-y-1/2 -right-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-ew-resize z-50 shadow-xs"
+                    style={{ touchAction: 'none' }}
                   />
                   <div
-                    onMouseDown={(e) => handleResizeMouseDown(e, 'se')}
-                    className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-amber-500 rounded-full cursor-nwse-resize z-50 shadow-sm"
+                    onPointerDown={(e) => handleResizePointerDown(e, 'se')}
+                    className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-nwse-resize z-50 shadow-xs"
+                    style={{ touchAction: 'none' }}
                   />
                   <div
-                    onMouseDown={(e) => handleResizeMouseDown(e, 's')}
-                    className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white border-2 border-amber-500 rounded-full cursor-ns-resize z-50 shadow-sm"
+                    onPointerDown={(e) => handleResizePointerDown(e, 's')}
+                    className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-ns-resize z-50 shadow-xs"
+                    style={{ touchAction: 'none' }}
                   />
                   <div
-                    onMouseDown={(e) => handleResizeMouseDown(e, 'sw')}
-                    className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-amber-500 rounded-full cursor-nesw-resize z-50 shadow-sm"
+                    onPointerDown={(e) => handleResizePointerDown(e, 'sw')}
+                    className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-nesw-resize z-50 shadow-xs"
+                    style={{ touchAction: 'none' }}
                   />
                   <div
-                    onMouseDown={(e) => handleResizeMouseDown(e, 'w')}
-                    className="absolute top-1/2 -translate-y-1/2 -left-1.5 w-3 h-3 bg-white border-2 border-amber-500 rounded-full cursor-ew-resize z-50 shadow-sm"
+                    onPointerDown={(e) => handleResizePointerDown(e, 'w')}
+                    className="absolute top-1/2 -translate-y-1/2 -left-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-ew-resize z-50 shadow-xs"
+                    style={{ touchAction: 'none' }}
                   />
                 </>
               )}

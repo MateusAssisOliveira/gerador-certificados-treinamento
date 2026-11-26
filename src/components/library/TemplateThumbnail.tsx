@@ -15,7 +15,7 @@ export const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({ template, 
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-lg border border-slate-700/60 transition-transform duration-300 group-hover:scale-[1.01] ${className}`}
+      className={`relative w-full overflow-hidden rounded-lg border border-border transition-transform duration-200 group-hover:scale-[1.01] ${className}`}
       style={{
         aspectRatio: `${widthMm} / ${heightMm}`,
         backgroundColor: template.background.color || '#FFFFFF',
@@ -51,7 +51,7 @@ export const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({ template, 
                 width: `${widthPct}%`,
                 height: `${heightPct}%`,
                 borderWidth: el.border?.borderWidth ? '1px' : 0,
-                borderColor: el.border?.borderColor || '#B8860B',
+                borderColor: el.border?.borderColor || '#0F4C3A',
                 borderStyle: el.border?.borderStyle || 'solid',
                 borderRadius: el.border?.borderRadius ? '2px' : 0,
                 backgroundColor: el.border?.borderWidth === 0 ? el.border.borderColor : 'transparent',
@@ -70,7 +70,7 @@ export const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({ template, 
                 top: `${topPct}%`,
                 width: `${widthPct}%`,
                 height: '1px',
-                backgroundColor: el.border?.borderColor || '#94A3B8',
+                backgroundColor: el.border?.borderColor || '#CFE0D8',
               }}
             />
           );
@@ -89,12 +89,12 @@ export const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({ template, 
               }}
             >
               <div
-                className="w-full text-center truncate font-bold text-blue-800"
+                className="w-full text-center truncate font-bold text-brand"
                 style={{
                   fontSize: '9px',
                   lineHeight: 1,
                   fontFamily: el.style?.fontFamily || 'Inter',
-                  color: el.style?.color || '#1E3A8A',
+                  color: el.style?.color || '#0F4C3A',
                 }}
               >
                 {el.content || '{{nome_colaborador}}'}
@@ -127,7 +127,7 @@ export const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({ template, 
                   fontSize: Math.max(5, (el.style?.fontSize || 12) * 0.32) + 'px',
                   lineHeight: 1,
                   fontFamily: el.style?.fontFamily || 'Inter',
-                  color: el.style?.color || '#334155',
+                  color: el.style?.color || '#142420',
                   textAlign: el.style?.textAlign || 'left',
                 }}
               >
@@ -141,7 +141,7 @@ export const TemplateThumbnail: React.FC<TemplateThumbnailProps> = ({ template, 
           return (
             <div
               key={el.id}
-              className="absolute pointer-events-none bg-slate-900/40 border border-slate-700 flex items-center justify-center text-[5px] text-white"
+              className="absolute pointer-events-none bg-surface-2 border border-border flex items-center justify-center text-[5px] text-text-muted"
               style={{
                 left: `${leftPct}%`,
                 top: `${topPct}%`,

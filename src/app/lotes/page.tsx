@@ -72,10 +72,13 @@ export default function LotesPage() {
   // Carrega modelos disponíveis
   useEffect(() => {
     const list = TemplateStorage.getAll('tenant-demo', true);
-    setTemplates(list);
-    if (list.length > 0 && !selectedTemplateId) {
-      setSelectedTemplateId(list[0].id);
-    }
+    const timer = setTimeout(() => {
+      setTemplates(list);
+      if (list.length > 0 && !selectedTemplateId) {
+        setSelectedTemplateId(list[0].id);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [selectedTemplateId]);
 
   const activeTemplate = templates.find((t) => t.id === selectedTemplateId) || templates[0] || null;
@@ -85,11 +88,14 @@ export default function LotesPage() {
     if (spreadsheet && activeTemplate) {
       const neededTags = DYNAMIC_VARIABLES.map((v) => v.tag);
       const auto = autoMapColumns(spreadsheet.columns, neededTags);
-      setColumnMapping(auto);
+      const timer = setTimeout(() => {
+        setColumnMapping(auto);
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, [spreadsheet, activeTemplate]);
 
-  // Upload de arquivo
+  // Upload de arquivo com validação estrita
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -99,8 +105,26 @@ export default function LotesPage() {
   };
 
   const processUploadedFile = async (file: File) => {
+    // Validação de extensão
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (!['xlsx', 'xls', 'csv'].includes(ext || '')) {
+      addToast('Formato de arquivo inválido. Envie arquivos .xlsx, .xls ou .csv.', 'error');
+      return;
+    }
+
+    // Validação de tamanho máx: 15MB
+    const MAX_SIZE_BYTES = 15 * 1024 * 1024;
+    if (file.size > MAX_SIZE_BYTES) {
+      addToast('Arquivo muito grande. O limite máximo para processamento é 15 MB.', 'error');
+      return;
+    }
+
     try {
       const parsed = await parseSpreadsheet(file);
+      if (parsed.totalRows === 0) {
+        addToast('A planilha enviada não contém linhas de participantes.', 'error');
+        return;
+      }
       setSpreadsheet(parsed);
       setBatchResult(null);
       setCurrentPage(1);
@@ -154,7 +178,7 @@ export default function LotesPage() {
     }
 
     setIsProcessing(true);
-    setProgress({ current: 0, total: spreadsheet.totalRows, currentItem: 'Iniciando...', percentage: 0 });
+    setProgress({ current: 0, total: spreadsheet.totalRows, currentItem: 'Iniciando lote...', percentage: 0 });
     setBatchResult(null);
 
     const controller = new AbortController();
@@ -231,33 +255,33 @@ export default function LotesPage() {
   const paginatedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-amber-400 selection:text-slate-950">
+    <div className="min-h-screen flex flex-col bg-bg text-text selection:bg-brand-soft selection:text-brand">
       <Navbar activeTab="batch" activeCount={templates.filter((t) => !t.isArchived).length} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Page Title & Intro */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border">
           <div>
             <div className="flex items-center gap-3 mb-1">
-              <span className="w-8 h-8 rounded-lg bg-amber-400/10 border border-amber-400/20 text-amber-400 flex items-center justify-center">
+              <span className="w-8 h-8 rounded-lg bg-brand-soft text-brand flex items-center justify-center">
                 <FileArchive className="w-4 h-4" />
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                Geração de Certificados em <span className="text-amber-400">Lote</span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-text tracking-tight">
+                Geração de Certificados em <span className="text-brand">Lote</span>
               </h1>
             </div>
-            <p className="text-sm text-slate-400 max-w-2xl">
-              Importe sua planilha Excel (.xlsx) ou CSV, confira os participantes e gere centenas de certificados em PDF compactados em ZIP em segundos — 100% no seu navegador com proteção LGPD.
+            <p className="text-sm text-text-muted max-w-2xl leading-relaxed">
+              Importe sua planilha Excel (.xlsx) ou CSV, revise os participantes e emita lotes completos compactados em ZIP em segundos. Processamento local seguro sem expor dados confidenciais.
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleDownloadSample}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/10 hover:border-amber-400/40 transition-all flex items-center gap-2 cursor-pointer shadow-sm"
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-surface hover:bg-surface-2 text-text border border-border transition-colors flex items-center gap-2 cursor-pointer shadow-xs"
               title="Baixar planilha padrão com colunas prontas"
             >
-              <Download className="w-3.5 h-3.5 text-amber-400" />
+              <Download className="w-3.5 h-3.5 text-brand" />
               <span>Baixar Planilha Modelo (.XLSX)</span>
             </button>
           </div>
@@ -266,10 +290,10 @@ export default function LotesPage() {
         {/* Stepper Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Card 1: Seleção do Modelo */}
-          <div className="rounded-2xl glass-panel border border-white/10 p-5 space-y-4 flex flex-col">
+          <div className="rounded-xl bg-surface border border-border p-5 space-y-4 flex flex-col shadow-xs">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center text-[10px]">
+              <div className="flex items-center gap-2 text-brand text-xs font-bold uppercase tracking-wider">
+                <span className="w-5 h-5 rounded-full bg-brand-soft text-brand flex items-center justify-center text-[10px]">
                   1
                 </span>
                 <span>Modelo do Certificado</span>
@@ -277,7 +301,7 @@ export default function LotesPage() {
               {activeTemplate && (
                 <Link
                   href={`/editor?id=${activeTemplate.id}`}
-                  className="text-[11px] text-slate-400 hover:text-amber-400 flex items-center gap-1 transition-colors"
+                  className="text-[11px] text-text-muted hover:text-brand flex items-center gap-1 transition-colors"
                   target="_blank"
                 >
                   <span>Editar</span>
@@ -287,11 +311,14 @@ export default function LotesPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs text-slate-400 font-medium">Escolha o modelo ativo:</label>
+              <label htmlFor="select-template-batch" className="text-xs text-text-muted font-medium">
+                Escolha o modelo ativo:
+              </label>
               <select
+                id="select-template-batch"
                 value={selectedTemplateId}
                 onChange={(e) => setSelectedTemplateId(e.target.value)}
-                className="w-full bg-slate-900 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-400"
+                className="w-full bg-surface border border-border text-text text-sm rounded-lg px-3 py-2.5 focus:outline-none focus:border-brand"
               >
                 {templates.map((tpl) => (
                   <option key={tpl.id} value={tpl.id}>
@@ -303,24 +330,24 @@ export default function LotesPage() {
 
             {/* Template Info Preview Box */}
             {activeTemplate && (
-              <div className="flex-1 rounded-xl bg-slate-950/60 border border-white/5 p-3 flex flex-col justify-between">
+              <div className="flex-1 rounded-lg bg-surface-2 border border-border p-3 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-white truncate">{activeTemplate.name}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-400/10 text-amber-300 border border-amber-400/20">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-semibold text-text truncate">{activeTemplate.name}</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-surface text-brand border border-border">
                       {activeTemplate.elements.length} elementos
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 line-clamp-2 mb-3">
-                    {activeTemplate.description || 'Modelo profissional pronto para emissão em massa.'}
+                  <p className="text-[11px] text-text-muted line-clamp-2 mb-2 leading-relaxed">
+                    {activeTemplate.description || 'Modelo configurado pronto para emissão.'}
                   </p>
                 </div>
 
-                <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-400">
-                  <span>Orientação: <strong className="text-slate-200 capitalize">{activeTemplate.orientation}</strong></span>
+                <div className="pt-2 border-t border-border flex items-center justify-between text-[11px] text-text-muted">
+                  <span>Orientação: <strong className="text-text capitalize">{activeTemplate.orientation}</strong></span>
                   <button
                     onClick={() => setPreviewParticipant({})}
-                    className="text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1"
+                    className="text-brand hover:text-brand-hover font-medium flex items-center gap-1"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>Visualizar</span>
@@ -331,16 +358,16 @@ export default function LotesPage() {
           </div>
 
           {/* Card 2: Upload da Planilha */}
-          <div className="rounded-2xl glass-panel border border-white/10 p-5 space-y-4 flex flex-col">
+          <div className="rounded-xl bg-surface border border-border p-5 space-y-4 flex flex-col shadow-xs">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center text-[10px]">
+              <div className="flex items-center gap-2 text-brand text-xs font-bold uppercase tracking-wider">
+                <span className="w-5 h-5 rounded-full bg-brand-soft text-brand flex items-center justify-center text-[10px]">
                   2
                 </span>
                 <span>Upload da Planilha</span>
               </div>
               {spreadsheet && (
-                <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30 flex items-center gap-1">
+                <span className="text-[10px] px-2 py-0.5 rounded-md bg-brand-soft text-brand font-semibold flex items-center gap-1">
                   <Check className="w-3 h-3" /> {spreadsheet.totalRows} linhas
                 </span>
               )}
@@ -359,29 +386,29 @@ export default function LotesPage() {
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className={`flex-1 min-h-[140px] rounded-xl border-2 border-dashed transition-all flex flex-col items-center justify-center p-4 text-center cursor-pointer ${
+              className={`flex-1 min-h-[140px] rounded-lg border-2 border-dashed transition-all flex flex-col items-center justify-center p-4 text-center cursor-pointer ${
                 isDragging
-                  ? 'border-amber-400 bg-amber-400/10 scale-[1.02]'
+                  ? 'border-brand bg-brand-soft/40 scale-[1.01]'
                   : spreadsheet
-                  ? 'border-emerald-500/40 bg-emerald-950/20 hover:border-emerald-500/70'
-                  : 'border-white/15 bg-slate-900/40 hover:border-amber-400/40 hover:bg-white/5'
+                  ? 'border-brand/40 bg-surface-2 hover:border-brand'
+                  : 'border-border bg-surface-2 hover:border-brand/40'
               }`}
             >
-              <div className="w-10 h-10 rounded-xl bg-slate-800 border border-white/10 flex items-center justify-center text-amber-400 mb-2 shadow-inner">
-                {spreadsheet ? <FileSpreadsheet className="w-5 h-5 text-emerald-400" /> : <Upload className="w-5 h-5" />}
+              <div className="w-10 h-10 rounded-lg bg-surface border border-border flex items-center justify-center text-brand mb-2 shadow-xs">
+                {spreadsheet ? <FileSpreadsheet className="w-5 h-5" /> : <Upload className="w-5 h-5" />}
               </div>
-              <p className="text-xs font-semibold text-white mb-0.5 truncate max-w-[220px]">
+              <p className="text-xs font-semibold text-text mb-0.5 truncate max-w-[220px]">
                 {spreadsheet ? spreadsheet.filename : 'Clique ou arraste sua planilha'}
               </p>
-              <p className="text-[10px] text-slate-400">Suporta .xlsx, .xls e .csv (sem limite de linhas)</p>
+              <p className="text-[10px] text-text-muted">Suporta .xlsx, .xls e .csv (até 15MB)</p>
             </div>
 
             {spreadsheet && (
-              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                <span>{spreadsheet.columns.length} colunas identificadas</span>
+              <div className="flex items-center justify-between text-[11px] text-text-muted pt-1">
+                <span>{spreadsheet.columns.length} colunas mapeadas</span>
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-amber-400 hover:text-amber-300 font-medium"
+                  className="text-brand hover:text-brand-hover font-medium"
                 >
                   Trocar arquivo
                 </button>
@@ -390,33 +417,36 @@ export default function LotesPage() {
           </div>
 
           {/* Card 3: Configurações & Ação de Geração */}
-          <div className="rounded-2xl glass-panel border border-white/10 p-5 space-y-4 flex flex-col justify-between">
+          <div className="rounded-xl bg-surface border border-border p-5 space-y-4 flex flex-col justify-between shadow-xs">
             <div>
-              <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider mb-4">
-                <span className="w-5 h-5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center text-[10px]">
+              <div className="flex items-center gap-2 text-brand text-xs font-bold uppercase tracking-wider mb-4">
+                <span className="w-5 h-5 rounded-full bg-brand-soft text-brand flex items-center justify-center text-[10px]">
                   3
                 </span>
                 <span>Configurações & Disparo</span>
               </div>
 
               <div className="space-y-3">
-                <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
+                <label className="flex items-center gap-2.5 text-xs text-text cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={maskCpf}
                     onChange={(e) => setMaskCpf(e.target.checked)}
-                    className="w-4 h-4 rounded text-amber-500 focus:ring-0 bg-slate-900 border-white/20 cursor-pointer"
+                    className="w-4 h-4 rounded text-brand focus:ring-0 bg-surface border-border cursor-pointer"
                   />
-                  <span>Mascarar CPF no PDF (<span className="text-amber-300 font-mono">***.456.789-**</span>)</span>
+                  <span>Mascarar CPF no PDF (<span className="text-brand font-mono font-semibold">***.456.789-**</span>)</span>
                 </label>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] text-slate-400 font-medium">Padrão do nome dos PDFs:</label>
+                  <label htmlFor="filename-pattern-input" className="text-[11px] text-text-muted font-medium block">
+                    Padrão do nome dos PDFs:
+                  </label>
                   <input
+                    id="filename-pattern-input"
                     type="text"
                     value={filenamePattern}
                     onChange={(e) => setFilenamePattern(e.target.value)}
-                    className="w-full bg-slate-900 border border-white/10 text-white text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-400 font-mono"
+                    className="w-full bg-surface border border-border text-text text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-brand font-mono"
                     placeholder="Certificado_{nome_colaborador}"
                   />
                 </div>
@@ -427,13 +457,13 @@ export default function LotesPage() {
             <div className="space-y-2 pt-2">
               {isProcessing ? (
                 <div className="space-y-2">
-                  <div className="w-full h-11 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center justify-center gap-2">
+                  <div className="w-full h-11 rounded-lg bg-brand-soft border border-brand/30 text-brand text-xs font-bold flex items-center justify-center gap-2">
                     <RefreshCw className="w-4 h-4 animate-spin" />
                     <span>Gerando ({progress?.percentage}%)</span>
                   </div>
                   <button
                     onClick={handleCancel}
-                    className="w-full py-1.5 text-center text-xs text-red-400 hover:text-red-300"
+                    className="w-full py-1 text-center text-xs text-danger hover:underline"
                   >
                     Cancelar Geração
                   </button>
@@ -441,22 +471,22 @@ export default function LotesPage() {
               ) : batchResult ? (
                 <button
                   onClick={handleDownloadZip}
-                  className="w-full py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-brand hover:bg-brand-hover text-white shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Download className="w-4 h-4 stroke-[2.5]" />
+                  <Download className="w-4 h-4" />
                   <span>Baixar ZIP ({batchResult.successCount} PDFs)</span>
                 </button>
               ) : (
                 <button
                   onClick={handleStartBatch}
                   disabled={!spreadsheet || spreadsheet.rows.length === 0}
-                  className={`w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  className={`w-full py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
                     spreadsheet && spreadsheet.rows.length > 0
-                      ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-lg shadow-amber-500/25 hover:shadow-amber-500/40'
-                      : 'bg-white/5 text-slate-500 border border-white/5 cursor-not-allowed'
+                      ? 'bg-accent hover:bg-accent-hover text-white shadow-xs'
+                      : 'bg-surface-2 text-text-muted border border-border cursor-not-allowed'
                   }`}
                 >
-                  <Sparkles className="w-4 h-4 stroke-[2.5]" />
+                  <Sparkles className="w-4 h-4" />
                   <span>
                     {spreadsheet
                       ? `Gerar ${spreadsheet.totalRows} Certificados em ZIP`
@@ -470,21 +500,21 @@ export default function LotesPage() {
 
         {/* Barra de Progresso Animada em Tempo Real */}
         {isProcessing && progress && (
-          <div className="rounded-2xl glass-panel border border-amber-400/30 p-6 space-y-3 animate-in fade-in">
+          <div className="rounded-xl bg-surface border border-brand/30 p-5 space-y-3 shadow-sm animate-in fade-in">
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
-                <span className="font-semibold text-white">Processando certificados no navegador...</span>
-                <span className="text-slate-400 truncate max-w-xs font-mono">({progress.currentItem})</span>
+                <span className="w-2.5 h-2.5 rounded-full bg-brand animate-ping" />
+                <span className="font-semibold text-text">Processando certificados localmente...</span>
+                <span className="text-text-muted truncate max-w-xs font-mono">({progress.currentItem})</span>
               </div>
-              <span className="font-mono font-bold text-amber-400 text-sm">
+              <span className="font-mono font-bold text-brand text-sm">
                 {progress.current} / {progress.total} ({progress.percentage}%)
               </span>
             </div>
 
-            <div className="w-full h-3 rounded-full bg-slate-900 overflow-hidden border border-white/10 relative">
+            <div className="w-full h-2.5 rounded-full bg-surface-2 overflow-hidden border border-border relative">
               <div
-                className="h-full bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-300 transition-all duration-200 rounded-full shadow-lg shadow-amber-500/50"
+                className="h-full bg-brand transition-all duration-200 rounded-full"
                 style={{ width: `${progress.percentage}%` }}
               />
             </div>
@@ -493,17 +523,17 @@ export default function LotesPage() {
 
         {/* Card de Conclusão com Estatísticas */}
         {batchResult && (
-          <div className="rounded-2xl bg-emerald-950/30 border border-emerald-500/30 p-6 flex flex-col md:flex-row items-center justify-between gap-6 animate-in slide-in-from-bottom-2">
+          <div className="rounded-xl bg-brand-soft/60 border border-brand/30 p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm animate-in slide-in-from-bottom-2">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-7 h-7" />
+              <div className="w-11 h-11 rounded-xl bg-brand text-white flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white">
-                  Lote de Certificados Concluído com Sucesso!
+                <h3 className="text-base font-bold text-text">
+                  Lote de Certificados Concluído!
                 </h3>
-                <p className="text-xs text-slate-300">
-                  {batchResult.successCount} PDFs foram renderizados e compactados com segurança. Seu arquivo ZIP está pronto para download.
+                <p className="text-xs text-text-muted mt-0.5">
+                  {batchResult.successCount} PDFs foram gerados e empacotados com sucesso no arquivo ZIP.
                 </p>
               </div>
             </div>
@@ -511,27 +541,27 @@ export default function LotesPage() {
             <div className="flex items-center gap-3 w-full md:w-auto">
               <button
                 onClick={handleDownloadZip}
-                className="flex-1 md:flex-none px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 md:flex-none px-5 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-brand hover:bg-brand-hover text-white shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Download className="w-4 h-4 stroke-[2.5]" />
-                <span>Baixar Pacote ZIP Agora</span>
+                <Download className="w-4 h-4" />
+                <span>Baixar Pacote ZIP</span>
               </button>
             </div>
           </div>
         )}
 
-        {/* Mapeamento de Colunas (Exibido quando planilha estiver carregada) */}
+        {/* Mapeamento de Colunas */}
         {spreadsheet && (
-          <div className="rounded-2xl glass-panel border border-white/10 p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
+          <div className="rounded-xl bg-surface border border-border p-5 space-y-4 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
               <div className="flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-amber-400" />
-                <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-                  Mapeamento de Colunas Inteligente
+                <Sliders className="w-4 h-4 text-brand" />
+                <h2 className="text-xs font-bold text-text uppercase tracking-wider">
+                  Mapeamento Automático de Colunas
                 </h2>
               </div>
-              <p className="text-xs text-slate-400">
-                O sistema associou automaticamente as colunas da planilha às tags do modelo. Ajuste se necessário.
+              <p className="text-xs text-text-muted">
+                Associe as colunas da planilha às tags dinâmicas do certificado:
               </p>
             </div>
 
@@ -541,11 +571,11 @@ export default function LotesPage() {
                 return (
                   <div
                     key={v.tag}
-                    className="p-3 rounded-xl bg-slate-900/80 border border-white/5 space-y-1.5"
+                    className="p-3 rounded-lg bg-surface-2 border border-border space-y-1.5"
                   >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-white">{v.label}</span>
-                      <code className="text-[10px] text-amber-400 bg-amber-400/10 px-1 rounded font-mono">
+                      <span className="font-semibold text-text">{v.label}</span>
+                      <code className="text-[10px] text-brand bg-brand-soft px-1 rounded font-mono">
                         {`{{${v.tag}}}`}
                       </code>
                     </div>
@@ -555,9 +585,9 @@ export default function LotesPage() {
                       onChange={(e) =>
                         setColumnMapping((prev) => ({ ...prev, [v.tag]: e.target.value }))
                       }
-                      className="w-full bg-slate-950 border border-white/10 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-amber-400"
+                      className="w-full bg-surface border border-border text-xs rounded-md px-2.5 py-1.5 text-text focus:outline-none focus:border-brand"
                     >
-                      <option value="">-- Não mapear (usar valor padrão) --</option>
+                      <option value="">-- Não mapear --</option>
                       {spreadsheet.columns.map((col) => (
                         <option key={col} value={col}>
                           Coluna: {col}
@@ -566,8 +596,8 @@ export default function LotesPage() {
                     </select>
 
                     {currentMappedCol && spreadsheet.rows[0] && (
-                      <p className="text-[10px] text-slate-400 truncate">
-                        Exemplo: <span className="text-slate-300 font-medium">{spreadsheet.rows[0][currentMappedCol]}</span>
+                      <p className="text-[10px] text-text-muted truncate">
+                        Exemplo: <span className="text-text font-medium">{spreadsheet.rows[0][currentMappedCol]}</span>
                       </p>
                     )}
                   </div>
@@ -579,23 +609,23 @@ export default function LotesPage() {
 
         {/* Tabela de Conferência dos Participantes */}
         {spreadsheet && (
-          <div className="rounded-2xl glass-panel border border-white/10 p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
+          <div className="rounded-xl bg-surface border border-border p-5 space-y-4 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-amber-400/10 border border-amber-400/20 text-amber-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-brand-soft text-brand flex items-center justify-center">
                   <FileSpreadsheet className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-white">Conferência dos Participantes</h2>
-                  <p className="text-xs text-slate-400">
-                    Total de {spreadsheet.totalRows} participantes identificados na planilha.
+                  <h2 className="text-sm font-bold text-text">Conferência dos Participantes</h2>
+                  <p className="text-xs text-text-muted">
+                    Total de {spreadsheet.totalRows} participantes carregados da planilha.
                   </p>
                 </div>
               </div>
 
               {/* Search Bar */}
               <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                <Search className="w-4 h-4 absolute left-3 top-2 text-text-muted" />
                 <input
                   type="text"
                   placeholder="Buscar participante..."
@@ -604,26 +634,26 @@ export default function LotesPage() {
                     setSearchTerm(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full pl-9 pr-3 py-1.5 bg-slate-900 border border-white/10 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                  className="w-full pl-9 pr-3 py-1.5 bg-surface border border-border rounded-lg text-xs text-text placeholder:text-text-muted focus:outline-none focus:border-brand"
                 />
               </div>
             </div>
 
             {/* Table */}
-            <div className="overflow-x-auto rounded-xl border border-white/5">
+            <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900/90 text-slate-400 uppercase tracking-wider text-[10px]">
+                <thead className="bg-surface-2 text-text-muted uppercase tracking-wider text-[10px]">
                   <tr>
                     <th className="py-2.5 px-3">#</th>
                     <th className="py-2.5 px-3">Participante</th>
                     <th className="py-2.5 px-3">CPF</th>
-                    <th className="py-2.5 px-3">Curso / Treinamento</th>
+                    <th className="py-2.5 px-3">Treinamento</th>
                     <th className="py-2.5 px-3">Carga Horária</th>
                     <th className="py-2.5 px-3">Data</th>
                     <th className="py-2.5 px-3 text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5 font-mono text-[11px]">
+                <tbody className="divide-y divide-border font-mono text-[11px]">
                   {paginatedRows.map((row, idx) => {
                     const rowGlobalIdx = (currentPage - 1) * pageSize + idx + 1;
                     const nomeCol = columnMapping['nome_colaborador'] || '';
@@ -640,24 +670,24 @@ export default function LotesPage() {
                     const data = row[dataCol] || '-';
 
                     return (
-                      <tr key={idx} className="hover:bg-white/5 transition-colors">
-                        <td className="py-2.5 px-3 text-slate-500 font-sans">{rowGlobalIdx}</td>
-                        <td className="py-2.5 px-3 font-semibold font-sans text-white truncate max-w-[200px]">
+                      <tr key={idx} className="hover:bg-surface-2 transition-colors">
+                        <td className="py-2.5 px-3 text-text-muted font-sans">{rowGlobalIdx}</td>
+                        <td className="py-2.5 px-3 font-semibold font-sans text-text truncate max-w-[200px]">
                           {nome}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-300">{cpfDisplay}</td>
-                        <td className="py-2.5 px-3 text-slate-300 font-sans truncate max-w-[200px]">
+                        <td className="py-2.5 px-3 text-text-muted">{cpfDisplay}</td>
+                        <td className="py-2.5 px-3 text-text font-sans truncate max-w-[200px]">
                           {curso}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-300">{ch}</td>
-                        <td className="py-2.5 px-3 text-slate-300">{data}</td>
+                        <td className="py-2.5 px-3 text-text-muted">{ch}</td>
+                        <td className="py-2.5 px-3 text-text-muted">{data}</td>
                         <td className="py-2.5 px-3 text-right">
                           <button
                             onClick={() => handlePreviewRow(row)}
-                            className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-amber-400/20 text-slate-300 hover:text-amber-300 border border-white/5 hover:border-amber-400/30 transition-all inline-flex items-center gap-1 font-sans text-[11px]"
+                            className="px-2.5 py-1 rounded-md bg-surface-2 hover:bg-brand-soft text-brand border border-border transition-colors inline-flex items-center gap-1 font-sans text-[11px]"
                             title="Ver certificado deste participante"
                           >
-                            <Eye className="w-3 h-3 text-amber-400" />
+                            <Eye className="w-3 h-3 text-brand" />
                             <span>Prévia</span>
                           </button>
                         </td>
@@ -670,7 +700,7 @@ export default function LotesPage() {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
+              <div className="flex items-center justify-between text-xs text-text-muted pt-2">
                 <span>
                   Mostrando {(currentPage - 1) * pageSize + 1} a{' '}
                   {Math.min(currentPage * pageSize, filteredRows.length)} de {filteredRows.length}{' '}
@@ -681,17 +711,17 @@ export default function LotesPage() {
                   <button
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
-                    className="px-2.5 py-1 rounded bg-slate-900 border border-white/10 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10"
+                    className="px-2.5 py-1 rounded-md bg-surface border border-border disabled:opacity-30 disabled:cursor-not-allowed hover:bg-surface-2"
                   >
                     Anterior
                   </button>
-                  <span className="px-2 py-1 text-slate-300">
+                  <span className="px-2 py-1 text-text">
                     {currentPage} de {totalPages}
                   </span>
                   <button
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     disabled={currentPage === totalPages}
-                    className="px-2.5 py-1 rounded bg-slate-900 border border-white/10 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10"
+                    className="px-2.5 py-1 rounded-md bg-surface border border-border disabled:opacity-30 disabled:cursor-not-allowed hover:bg-surface-2"
                   >
                     Próxima
                   </button>

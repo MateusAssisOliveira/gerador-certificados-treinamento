@@ -18,7 +18,11 @@ interface ToastProps {
 
 export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2.5 max-w-sm pointer-events-none">
+    <div
+      role="region"
+      aria-label="Notificações do sistema"
+      className="fixed bottom-6 right-6 z-50 flex flex-col gap-2.5 max-w-sm pointer-events-none"
+    >
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
@@ -33,37 +37,40 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
   useEffect(() => {
     const timer = setTimeout(() => {
       onDismiss(toast.id);
-    }, 4000);
+    }, 4500);
     return () => clearTimeout(timer);
   }, [toast.id, onDismiss]);
 
   const icons = {
-    success: <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />,
-    error: <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />,
-    info: <Info className="w-5 h-5 text-blue-400 shrink-0" />,
+    success: <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />,
+    error: <AlertCircle className="w-4 h-4 text-danger shrink-0" />,
+    info: <Info className="w-4 h-4 text-brand shrink-0" />,
   };
 
-  const borderColors = {
-    success: 'border-emerald-500/30 bg-emerald-950/90 text-emerald-100',
-    error: 'border-rose-500/30 bg-rose-950/90 text-rose-100',
-    info: 'border-blue-500/30 bg-blue-950/90 text-blue-100',
+  const styleByStatus = {
+    success: 'border-emerald-200 bg-surface text-text shadow-md',
+    error: 'border-rose-200 bg-surface text-text shadow-md',
+    info: 'border-border bg-surface text-text shadow-md',
   };
 
   return (
     <div
-      className={`pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md transition-all duration-300 animate-in slide-in-from-bottom-2 ${
-        borderColors[toast.type]
+      role={toast.type === 'error' ? 'alert' : 'status'}
+      aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+      className={`pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-lg border text-xs font-medium transition-all duration-200 animate-in slide-in-from-bottom-2 ${
+        styleByStatus[toast.type]
       }`}
     >
       <div className="flex items-center gap-2.5">
         {icons[toast.type]}
-        <p className="text-sm font-medium">{toast.message}</p>
+        <p className="leading-snug">{toast.message}</p>
       </div>
       <button
         onClick={() => onDismiss(toast.id)}
-        className="text-white/60 hover:text-white transition-colors p-1"
+        aria-label="Fechar notificação"
+        className="text-text-muted hover:text-text transition-colors p-1 rounded-md hover:bg-surface-2"
       >
-        <X className="w-4 h-4" />
+        <X className="w-3.5 h-3.5" />
       </button>
     </div>
   );

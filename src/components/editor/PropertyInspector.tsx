@@ -2,18 +2,17 @@
 
 import React from 'react';
 import {
-  Sliders,
+  Copy,
+  Trash2,
   AlignLeft,
   AlignCenter,
   AlignRight,
   AlignJustify,
-  Copy,
-  Trash2,
-  Type,
-  Variable,
-  Maximize,
   ArrowUp,
   ArrowDown,
+  Maximize,
+  Type,
+  Variable,
 } from 'lucide-react';
 import { CanvasElement, TextStyle, BorderStyle } from '@/types/certificate';
 import { DYNAMIC_VARIABLES } from '@/lib/constants/variables';
@@ -28,11 +27,10 @@ interface PropertyInspectorProps {
 }
 
 const FONT_FAMILIES = [
-  { label: 'Cinzel (Clássico Cerimonial)', value: 'Cinzel' },
+  { label: 'Geist Sans (Padrão)', value: 'Inter' },
+  { label: 'Cinzel (Solene / Clássica)', value: 'Cinzel' },
   { label: 'Playfair Display (Serifada Elegante)', value: 'Playfair Display' },
-  { label: 'Montserrat (Corporativa / NRs)', value: 'Montserrat' },
-  { label: 'Inter (Moderna Neutra)', value: 'Inter' },
-  { label: 'Roboto (Acadêmica)', value: 'Roboto' },
+  { label: 'Montserrat (Moderna Geométrica)', value: 'Montserrat' },
 ];
 
 export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
@@ -45,13 +43,13 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 }) => {
   if (!element) {
     return (
-      <aside className="w-80 border-l border-white/10 glass-panel flex flex-col h-[calc(100vh-3.5rem)] select-none p-6 text-center justify-center items-center">
-        <div className="w-12 h-12 rounded-2xl bg-slate-900 border border-white/5 flex items-center justify-center text-slate-500 mb-3">
-          <Sliders className="w-6 h-6" />
+      <aside className="w-80 border-l border-border bg-surface flex flex-col items-center justify-center p-6 text-center select-none h-full">
+        <div className="w-10 h-10 rounded-lg bg-surface-2 flex items-center justify-center text-text-muted mb-3">
+          <Type className="w-5 h-5" />
         </div>
-        <h4 className="font-semibold text-sm text-slate-300">Nenhum elemento selecionado</h4>
-        <p className="text-xs text-slate-500 mt-1 max-w-[220px]">
-          Clique em qualquer texto, logotipo ou moldura no certificado para ajustar propriedades e estilos.
+        <p className="font-semibold text-xs text-text">Nenhum elemento selecionado</p>
+        <p className="text-[11px] text-text-muted mt-1 leading-relaxed">
+          Clique em um texto, moldura ou variável no certificado para editar dimensões, tipografia e propriedades.
         </p>
       </aside>
     );
@@ -59,7 +57,6 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
   const isTextOrVar = element.type === 'text' || element.type === 'variable';
 
-  // Quick alignment helpers
   const handleAlign = (type: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
     switch (type) {
       case 'left':
@@ -84,32 +81,32 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
   };
 
   return (
-    <aside className="w-80 border-l border-white/10 glass-panel flex flex-col h-[calc(100vh-3.5rem)] select-none">
+    <aside className="w-80 border-l border-border bg-surface flex flex-col h-full select-none">
       {/* Header */}
-      <div className="p-3.5 border-b border-white/10 bg-slate-950/60 flex items-center justify-between">
+      <div className="p-3 border-b border-border bg-surface-2 flex items-center justify-between">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-400/10 text-amber-300 border border-amber-400/20">
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-brand-soft text-brand border border-brand/20">
             {element.type}
           </span>
           <input
             type="text"
             value={element.name}
             onChange={(e) => onUpdate({ name: e.target.value })}
-            className="bg-transparent hover:bg-white/5 focus:bg-slate-900 px-1.5 py-0.5 rounded text-xs font-semibold text-white focus:outline-none focus:ring-1 focus:ring-amber-400 truncate max-w-[150px]"
+            className="bg-transparent hover:bg-surface focus:bg-surface px-1.5 py-0.5 rounded text-xs font-semibold text-text focus:outline-none focus:ring-1 focus:ring-brand truncate max-w-[150px]"
           />
         </div>
 
         <div className="flex items-center gap-1">
           <button
             onClick={() => onDuplicate(element.id)}
-            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+            className="p-1.5 rounded-md hover:bg-surface text-text-muted hover:text-text transition-colors"
             title="Duplicar (Ctrl+D)"
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => onDelete(element.id)}
-            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors"
+            className="p-1.5 rounded-md hover:bg-rose-50 text-text-muted hover:text-danger transition-colors"
             title="Excluir (Delete)"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -121,48 +118,48 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
       <div className="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
         {/* Quick Align to Sheet */}
         <div className="space-y-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
             Alinhamento Rápido na Folha
           </span>
-          <div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-slate-950 border border-white/10 text-slate-300">
+          <div className="grid grid-cols-6 gap-1 p-1 rounded-lg bg-surface-2 border border-border text-text">
             <button
               onClick={() => handleAlign('left')}
-              className="p-1.5 rounded hover:bg-white/10 flex items-center justify-center"
+              className="p-1 rounded hover:bg-surface flex items-center justify-center"
               title="Alinhar à Esquerda da Folha"
             >
               <AlignLeft className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => handleAlign('center')}
-              className="p-1.5 rounded hover:bg-white/10 flex items-center justify-center font-bold"
+              className="p-1 rounded hover:bg-surface flex items-center justify-center font-bold"
               title="Centralizar Horizontalmente"
             >
               <AlignCenter className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => handleAlign('right')}
-              className="p-1.5 rounded hover:bg-white/10 flex items-center justify-center"
+              className="p-1 rounded hover:bg-surface flex items-center justify-center"
               title="Alinhar à Direita da Folha"
             >
               <AlignRight className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => handleAlign('top')}
-              className="p-1.5 rounded hover:bg-white/10 flex items-center justify-center"
+              className="p-1 rounded hover:bg-surface flex items-center justify-center"
               title="Alinhar ao Topo"
             >
               <ArrowUp className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => handleAlign('middle')}
-              className="p-1.5 rounded hover:bg-white/10 flex items-center justify-center"
+              className="p-1 rounded hover:bg-surface flex items-center justify-center"
               title="Centralizar Verticalmente"
             >
               <Maximize className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => handleAlign('bottom')}
-              className="p-1.5 rounded hover:bg-white/10 flex items-center justify-center"
+              className="p-1 rounded hover:bg-surface flex items-center justify-center"
               title="Alinhar à Base"
             >
               <ArrowDown className="w-3.5 h-3.5" />
@@ -172,44 +169,44 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
         {/* Position & Dimensions (mm) */}
         <div className="space-y-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
             Posição & Dimensões (mm)
           </span>
           <div className="grid grid-cols-2 gap-2 font-mono">
             <div>
-              <label className="text-[10px] text-slate-500 mb-1 block">Posição X (mm)</label>
+              <label className="text-[10px] text-text-muted mb-1 block">Posição X (mm)</label>
               <input
                 type="number"
                 value={Math.round(element.xMm)}
                 onChange={(e) => onUpdate({ xMm: Number(e.target.value) })}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white focus:outline-none focus:border-amber-400"
+                className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-border text-text focus:outline-none focus:border-brand"
               />
             </div>
             <div>
-              <label className="text-[10px] text-slate-500 mb-1 block">Posição Y (mm)</label>
+              <label className="text-[10px] text-text-muted mb-1 block">Posição Y (mm)</label>
               <input
                 type="number"
                 value={Math.round(element.yMm)}
                 onChange={(e) => onUpdate({ yMm: Number(e.target.value) })}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white focus:outline-none focus:border-amber-400"
+                className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-border text-text focus:outline-none focus:border-brand"
               />
             </div>
             <div>
-              <label className="text-[10px] text-slate-500 mb-1 block">Largura W (mm)</label>
+              <label className="text-[10px] text-text-muted mb-1 block">Largura W (mm)</label>
               <input
                 type="number"
                 value={Math.round(element.widthMm)}
                 onChange={(e) => onUpdate({ widthMm: Math.max(5, Number(e.target.value)) })}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white focus:outline-none focus:border-amber-400"
+                className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-border text-text focus:outline-none focus:border-brand"
               />
             </div>
             <div>
-              <label className="text-[10px] text-slate-500 mb-1 block">Altura H (mm)</label>
+              <label className="text-[10px] text-text-muted mb-1 block">Altura H (mm)</label>
               <input
                 type="number"
                 value={Math.round(element.heightMm)}
                 onChange={(e) => onUpdate({ heightMm: Math.max(1, Number(e.target.value)) })}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white focus:outline-none focus:border-amber-400"
+                className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-border text-text focus:outline-none focus:border-brand"
               />
             </div>
           </div>
@@ -217,8 +214,8 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
         {/* Dynamic Variable Selection if type === 'variable' */}
         {element.type === 'variable' && (
-          <div className="space-y-2 pt-2 border-t border-white/10">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+          <div className="space-y-2 pt-2 border-t border-border">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-brand flex items-center gap-1.5">
               <Variable className="w-3.5 h-3.5" />
               Tag da Variável Dinâmica
             </span>
@@ -232,7 +229,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                   name: `Campo: ${tag}`,
                 });
               }}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-blue-500/30 text-blue-200 font-mono text-xs focus:outline-none focus:border-blue-400 cursor-pointer"
+              className="w-full px-3 py-2 rounded-lg bg-surface border border-brand/30 text-brand font-mono text-xs focus:outline-none focus:border-brand cursor-pointer"
             >
               {DYNAMIC_VARIABLES.map((v) => (
                 <option key={v.tag} value={v.tag}>
@@ -245,16 +242,16 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
         {/* Text Content if type === 'text' */}
         {element.type === 'text' && (
-          <div className="space-y-2 pt-2 border-t border-white/10">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Type className="w-3.5 h-3.5 text-amber-400" />
+          <div className="space-y-2 pt-2 border-t border-border">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+              <Type className="w-3.5 h-3.5 text-brand" />
               Conteúdo do Texto
             </span>
             <textarea
               value={element.content || ''}
               onChange={(e) => onUpdate({ content: e.target.value })}
               rows={4}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-white text-xs focus:outline-none focus:border-amber-400 leading-relaxed resize-none"
+              className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-text text-xs focus:outline-none focus:border-brand leading-relaxed resize-none"
               placeholder="Digite o texto ou insira tags..."
             />
           </div>
@@ -262,14 +259,14 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
         {/* Typography Controls */}
         {isTextOrVar && (
-          <div className="space-y-3 pt-2 border-t border-white/10">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="space-y-3 pt-2 border-t border-border">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Estilo de Tipografia
             </span>
 
             {/* Font Family */}
             <div>
-              <label className="text-[10px] text-slate-500 mb-1 block">Família da Fonte</label>
+              <label className="text-[10px] text-text-muted mb-1 block">Família da Fonte</label>
               <select
                 value={element.style?.fontFamily || 'Inter'}
                 onChange={(e) =>
@@ -277,7 +274,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                     style: { ...element.style!, fontFamily: e.target.value },
                   })
                 }
-                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white text-xs focus:outline-none focus:border-amber-400"
+                className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-border text-text text-xs focus:outline-none focus:border-brand"
               >
                 {FONT_FAMILIES.map((f) => (
                   <option key={f.value} value={f.value}>
@@ -290,7 +287,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
             {/* Font Size & Weight */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[10px] text-slate-500 mb-1 block">Tamanho ({element.style?.fontSize || 12} pt)</label>
+                <label className="text-[10px] text-text-muted mb-1 block">Tamanho ({element.style?.fontSize || 12} pt)</label>
                 <input
                   type="number"
                   min={6}
@@ -301,12 +298,12 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       style: { ...element.style!, fontSize: Number(e.target.value) },
                     })
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white text-xs focus:outline-none focus:border-amber-400"
+                  className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-border text-text text-xs focus:outline-none focus:border-brand"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] text-slate-500 mb-1 block">Peso (Weight)</label>
+                <label className="text-[10px] text-text-muted mb-1 block">Peso (Weight)</label>
                 <select
                   value={element.style?.fontWeight || '400'}
                   onChange={(e) =>
@@ -314,7 +311,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       style: { ...element.style!, fontWeight: e.target.value as TextStyle['fontWeight'] },
                     })
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white text-xs focus:outline-none focus:border-amber-400"
+                  className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-border text-text text-xs focus:outline-none focus:border-brand"
                 >
                   <option value="300">300 - Leve</option>
                   <option value="400">400 - Normal</option>
@@ -328,35 +325,35 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
             {/* Text Color */}
             <div>
-              <label className="text-[10px] text-slate-500 mb-1 block">Cor do Texto</label>
+              <label className="text-[10px] text-text-muted mb-1 block">Cor do Texto</label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={element.style?.color || '#0F172A'}
+                  value={element.style?.color || '#142420'}
                   onChange={(e) =>
                     onUpdate({
                       style: { ...element.style!, color: e.target.value },
                     })
                   }
-                  className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer"
+                  className="w-7 h-7 rounded border border-border cursor-pointer"
                 />
                 <input
                   type="text"
-                  value={element.style?.color || '#0F172A'}
+                  value={element.style?.color || '#142420'}
                   onChange={(e) =>
                     onUpdate({
                       style: { ...element.style!, color: e.target.value },
                     })
                   }
-                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white font-mono text-xs uppercase"
+                  className="flex-1 px-2.5 py-1.5 rounded-md bg-surface border border-border text-text font-mono text-xs uppercase"
                 />
               </div>
             </div>
 
             {/* Text Align */}
             <div>
-              <label className="text-[10px] text-slate-500 mb-1 block">Alinhamento do Texto</label>
-              <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-950 border border-white/10">
+              <label className="text-[10px] text-text-muted mb-1 block">Alinhamento do Texto</label>
+              <div className="grid grid-cols-4 gap-1 p-1 rounded-md bg-surface-2 border border-border">
                 {(['left', 'center', 'right', 'justify'] as const).map((align) => (
                   <button
                     key={align}
@@ -367,8 +364,8 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                     }
                     className={`py-1 rounded flex items-center justify-center transition-colors ${
                       element.style?.textAlign === align
-                        ? 'bg-amber-400/20 text-amber-300 font-bold'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-surface text-brand font-bold shadow-xs'
+                        : 'text-text-muted hover:text-text'
                     }`}
                   >
                     {align === 'left' && <AlignLeft className="w-3.5 h-3.5" />}
@@ -381,10 +378,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
             </div>
 
             {/* Shrink-to-fit toggle */}
-            <div className="p-2.5 rounded-xl bg-slate-950/80 border border-white/10 flex items-center justify-between gap-2">
+            <div className="p-2.5 rounded-lg bg-surface-2 border border-border flex items-center justify-between gap-2">
               <div>
-                <p className="font-semibold text-white">Auto-Ajuste (Shrink-to-fit)</p>
-                <p className="text-[10px] text-slate-400">Reduz tamanho para nomes muito longos</p>
+                <p className="font-semibold text-text">Auto-Ajuste (Shrink-to-fit)</p>
+                <p className="text-[10px] text-text-muted">Reduz tamanho para nomes longos</p>
               </div>
               <input
                 type="checkbox"
@@ -394,7 +391,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                     style: { ...element.style!, shrinkToFit: e.target.checked },
                   })
                 }
-                className="w-4 h-4 rounded text-amber-400 focus:ring-0 cursor-pointer"
+                className="w-4 h-4 rounded text-brand focus:ring-0 cursor-pointer"
               />
             </div>
           </div>
@@ -402,17 +399,17 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
         {/* Frame & Border Controls */}
         {(element.type === 'frame' || element.type === 'line' || element.border) && (
-          <div className="space-y-3 pt-2 border-t border-white/10">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="space-y-3 pt-2 border-t border-border">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Estilo da Borda / Moldura
             </span>
 
             <div>
-              <label className="text-[10px] text-slate-500 mb-1 block">Cor da Moldura</label>
+              <label className="text-[10px] text-text-muted mb-1 block">Cor da Moldura</label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={element.border?.borderColor || '#B8860B'}
+                  value={element.border?.borderColor || '#0F4C3A'}
                   onChange={(e) =>
                     onUpdate({
                       border: {
@@ -423,11 +420,11 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       },
                     })
                   }
-                  className="w-8 h-8 rounded-lg bg-transparent border border-white/10 cursor-pointer"
+                  className="w-7 h-7 rounded border border-border cursor-pointer"
                 />
                 <input
                   type="text"
-                  value={element.border?.borderColor || '#B8860B'}
+                  value={element.border?.borderColor || '#0F4C3A'}
                   onChange={(e) =>
                     onUpdate({
                       border: {
@@ -438,14 +435,14 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                       },
                     })
                   }
-                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white font-mono text-xs uppercase"
+                  className="flex-1 px-2.5 py-1.5 rounded-md bg-surface border border-border text-text font-mono text-xs uppercase"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[10px] text-slate-500 mb-1 block">Espessura (pt)</label>
+                <label className="text-[10px] text-text-muted mb-1 block">Espessura (pt)</label>
                 <input
                   type="number"
                   min={0}
@@ -454,32 +451,32 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                   onChange={(e) =>
                     onUpdate({
                       border: {
-                        borderColor: element.border?.borderColor || '#B8860B',
+                        borderColor: element.border?.borderColor || '#0F4C3A',
                         borderWidth: Number(e.target.value),
                         borderStyle: element.border?.borderStyle || 'solid',
                         borderRadius: element.border?.borderRadius || 0,
                       },
                     })
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white text-xs"
+                  className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-border text-text text-xs"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] text-slate-500 mb-1 block">Estilo</label>
+                <label className="text-[10px] text-text-muted mb-1 block">Estilo</label>
                 <select
                   value={element.border?.borderStyle || 'solid'}
                   onChange={(e) =>
                     onUpdate({
                       border: {
-                        borderColor: element.border?.borderColor || '#B8860B',
+                        borderColor: element.border?.borderColor || '#0F4C3A',
                         borderWidth: element.border?.borderWidth || 1,
                         borderStyle: e.target.value as BorderStyle['borderStyle'],
                         borderRadius: element.border?.borderRadius || 0,
                       },
                     })
                   }
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-white text-xs"
+                  className="w-full px-2.5 py-1.5 rounded-md bg-surface border border-border text-text text-xs"
                 >
                   <option value="solid">Sólida</option>
                   <option value="double">Dupla</option>

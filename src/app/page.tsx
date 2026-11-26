@@ -14,15 +14,18 @@ export default function HomePage() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  const loadTemplates = () => {
+  const loadTemplates = React.useCallback(() => {
     const list = TemplateStorage.getAll('tenant-demo', true);
     setTemplates(list);
     setIsLoaded(true);
-  };
+  }, []);
 
   useEffect(() => {
-    loadTemplates();
-  }, []);
+    const timer = setTimeout(() => {
+      loadTemplates();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadTemplates]);
 
   const addToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
     const newToast: ToastMessage = {
@@ -38,7 +41,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0f1115] text-slate-100 selection:bg-amber-200 selection:text-slate-950">
+    <div className="min-h-screen flex flex-col bg-bg text-text selection:bg-brand-soft selection:text-brand">
       <Navbar activeTab="library" activeCount={templates.filter((t) => !t.isArchived).length} />
 
       <main className="flex-1">
@@ -52,8 +55,8 @@ export default function HomePage() {
         ) : (
           <div className="min-h-[50vh] flex items-center justify-center">
             <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs text-slate-400">Carregando modelos da organização...</p>
+              <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+              <p className="text-xs text-text-muted">Carregando modelos da organização...</p>
             </div>
           </div>
         )}

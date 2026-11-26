@@ -61,15 +61,15 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   isExporting,
 }) => {
   return (
-    <header className="h-14 border-b border-white/10 glass-panel px-4 flex items-center justify-between gap-4 z-30 select-none">
+    <header className="h-14 border-b border-border bg-surface px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 z-30 select-none">
       {/* Left: Back & Template Title */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <Link
           href="/"
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+          className="p-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-2 transition-colors shrink-0"
           title="Voltar para Biblioteca de Modelos"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
         </Link>
 
         <div className="flex items-center gap-2 min-w-0">
@@ -77,14 +77,14 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             type="text"
             value={templateName}
             onChange={(e) => onNameChange(e.target.value)}
-            className="bg-transparent hover:bg-white/5 focus:bg-slate-950 px-2 py-1 rounded-lg text-sm font-bold text-white border border-transparent focus:border-amber-400 focus:outline-none transition-all truncate max-w-[240px] sm:max-w-xs"
+            className="bg-transparent hover:bg-surface-2 focus:bg-surface px-2 py-1 rounded-md text-xs sm:text-sm font-bold text-text border border-transparent focus:border-brand focus:outline-none transition-all truncate max-w-[150px] sm:max-w-xs"
             placeholder="Nome do Modelo..."
           />
 
           <select
             value={category}
             onChange={(e) => onCategoryChange(e.target.value)}
-            className="hidden sm:block text-xs bg-slate-900 border border-white/10 text-slate-300 rounded-lg px-2.5 py-1 focus:outline-none focus:border-amber-400"
+            className="hidden md:block text-xs bg-surface-2 border border-border text-text rounded-md px-2 py-1 focus:outline-none focus:border-brand"
           >
             <option value="Segurança do Trabalho (NRs)">Segurança do Trabalho (NRs)</option>
             <option value="Corporativo & Liderança">Corporativo & Liderança</option>
@@ -96,60 +96,60 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
       </div>
 
       {/* Middle: Undo/Redo, Orientation & Zoom Controls */}
-      <div className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-white/10 text-xs">
+      <div className="hidden lg:flex items-center gap-1 p-1 rounded-lg bg-surface-2 border border-border text-xs">
         {/* Undo / Redo */}
         <button
           onClick={onUndo}
           disabled={!canUndo}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 disabled:hover:text-slate-400 transition-colors"
+          className="p-1 rounded text-text-muted hover:text-text disabled:opacity-30 disabled:hover:text-text-muted transition-colors"
           title="Desfazer (Ctrl+Z)"
         >
-          <Undo2 className="w-4 h-4" />
+          <Undo2 className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={onRedo}
           disabled={!canRedo}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 disabled:hover:text-slate-400 transition-colors"
+          className="p-1 rounded text-text-muted hover:text-text disabled:opacity-30 disabled:hover:text-text-muted transition-colors"
           title="Refazer (Ctrl+Y)"
         >
-          <Redo2 className="w-4 h-4" />
+          <Redo2 className="w-3.5 h-3.5" />
         </button>
 
-        <div className="w-px h-4 bg-white/10 mx-1" />
+        <div className="w-px h-3.5 bg-border mx-1" />
 
         {/* Orientation Toggle */}
         <button
           onClick={() => onOrientationChange(orientation === 'landscape' ? 'portrait' : 'landscape')}
-          className="px-2.5 py-1 rounded-lg hover:bg-white/10 text-slate-300 font-medium flex items-center gap-1.5 transition-colors"
+          className="px-2 py-0.5 rounded hover:bg-surface text-text font-medium flex items-center gap-1.5 transition-colors"
           title="Alternar Orientação A4"
         >
-          <RotateCw className="w-3.5 h-3.5 text-amber-400" />
+          <RotateCw className="w-3 h-3 text-brand" />
           <span>A4 {orientation === 'landscape' ? 'Paisagem' : 'Retrato'}</span>
         </button>
 
-        <div className="w-px h-4 bg-white/10 mx-1" />
+        <div className="w-px h-3.5 bg-border mx-1" />
 
         {/* Zoom */}
         <button
           onClick={onZoomOut}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors"
+          className="p-1 rounded text-text-muted hover:text-text transition-colors"
           title="Diminuir Zoom"
         >
           <ZoomOut className="w-3.5 h-3.5" />
         </button>
-        <span className="w-12 text-center font-mono font-medium text-slate-300 text-[11px]">
+        <span className="w-10 text-center font-mono font-medium text-text text-[11px]">
           {Math.round(zoom * 100)}%
         </span>
         <button
           onClick={onZoomIn}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors"
+          className="p-1 rounded text-text-muted hover:text-text transition-colors"
           title="Aumentar Zoom"
         >
           <ZoomIn className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={onZoomFit}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors"
+          className="p-1 rounded text-text-muted hover:text-text transition-colors"
           title="Ajustar à Tela"
         >
           <Maximize2 className="w-3.5 h-3.5" />
@@ -157,31 +157,31 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
       </div>
 
       {/* Right: Preview, Export & Save */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2">
         <button
           onClick={onPreview}
-          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-2 hover:bg-surface border border-border text-text flex items-center gap-1.5 transition-colors cursor-pointer"
         >
-          <Eye className="w-3.5 h-3.5 text-blue-400" />
-          <span className="hidden sm:inline">Prévia Real</span>
+          <Eye className="w-3.5 h-3.5 text-brand" />
+          <span className="hidden sm:inline">Prévia</span>
         </button>
 
         <button
           onClick={onExportPdf}
           disabled={isExporting}
-          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-200 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-2 hover:bg-surface border border-border text-text flex items-center gap-1.5 transition-colors cursor-pointer"
           title="Baixar PDF de teste com motor vetorial"
         >
-          <FileDown className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="hidden sm:inline">{isExporting ? 'Exportando...' : 'Baixar PDF'}</span>
+          <FileDown className="w-3.5 h-3.5 text-text-muted" />
+          <span className="hidden sm:inline">{isExporting ? '...' : 'PDF'}</span>
         </button>
 
         <button
           onClick={onSave}
-          className={`px-4 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-lg transition-all cursor-pointer ${
+          className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${
             isDirty
-              ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-amber-400/25 ring-2 ring-amber-400/50'
-              : 'bg-white/10 hover:bg-white/20 text-white'
+              ? 'bg-accent hover:bg-accent-hover text-white'
+              : 'bg-brand hover:bg-brand-hover text-white'
           }`}
         >
           {isDirty ? (
@@ -191,7 +191,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             </>
           ) : (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
+              <Check className="w-3.5 h-3.5" />
               <span>Salvo</span>
             </>
           )}

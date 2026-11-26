@@ -5,179 +5,120 @@ import {
   ShieldCheck,
   Search,
   CheckCircle2,
-  AlertTriangle,
   Award,
   Building2,
   Calendar,
   Clock,
   User,
   Hash,
+  XCircle,
+  FileText,
+  AlertTriangle,
 } from 'lucide-react';
 import { Navbar } from '@/components/ui/Navbar';
-import { MOCK_PARTICIPANTS } from '@/lib/constants/variables';
-
-interface VerifiedCertificate {
-  code: string;
-  name: string;
-  course: string;
-  hours: string;
-  completionDate: string;
-  issueDate: string;
-  institution: string;
-  instructor: string;
-  company: string;
-  location: string;
-  status: 'valid' | 'revoked' | 'expired';
-}
+import { CertificateRegistry, RegisteredCertificate } from '@/lib/storage/certificateRegistry';
 
 export default function VerificarPage() {
-  const [searchCode, setSearchCode] = useState<string>('CERT-2026-88A1-77BC');
-  const [result, setResult] = useState<VerifiedCertificate | null>({
-    code: 'CERT-2026-88A1-77BC',
-    name: 'Carlos Eduardo da Silva Mendes',
-    course: 'NR-20: Segurança com Inflamáveis e Combustíveis',
-    hours: '16 horas',
-    completionDate: '18 a 22 de Outubro de 2026',
-    issueDate: '22 de Outubro de 2026',
-    institution: 'Instituto Nacional de Tecnologia & Segurança Industrial',
-    instructor: 'Eng. Roberto Albuquerque (CREA 54.321-D)',
-    company: 'Petrobras Distribuidora S.A.',
-    location: 'São Paulo - SP',
-    status: 'valid',
-  });
-  const [hasSearched, setHasSearched] = useState<boolean>(true);
+  const [searchCode, setSearchCode] = useState<string>('');
+  const [result, setResult] = useState<RegisteredCertificate | null>(null);
+  const [hasSearched, setHasSearched] = useState<boolean>(false);
   const [isSearching, setIsSearching] = useState<boolean>(false);
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchCode.trim()) return;
+    const clean = searchCode.trim().toUpperCase();
+    if (!clean) return;
 
     setIsSearching(true);
     setHasSearched(true);
 
-    setTimeout(() => {
+    try {
+      const found = await CertificateRegistry.findByCode(clean);
+      setResult(found);
+    } catch (err) {
+      console.error('Falha ao consultar registro:', err);
+      setResult(null);
+    } finally {
       setIsSearching(false);
-      const clean = searchCode.trim().toUpperCase();
-
-      // Busca nos mocks ou gera validação consistente
-      const mockFound = MOCK_PARTICIPANTS.find(
-        (m) => m.data.codigo_autenticidade?.toUpperCase() === clean
-      );
-
-      if (mockFound) {
-        setResult({
-          code: mockFound.data.codigo_autenticidade || clean,
-          name: mockFound.data.nome_colaborador || 'Participante',
-          course: mockFound.data.nome_curso || 'Treinamento de Segurança',
-          hours: mockFound.data.carga_horaria || '16 horas',
-          completionDate: mockFound.data.data_realizacao || 'Outubro de 2026',
-          issueDate: mockFound.data.data_emissao || '22 de Outubro de 2026',
-          institution: mockFound.data.instituicao_ensino || 'Instituto de Capacitação',
-          instructor: mockFound.data.instrutor || 'Instrutor Responsável',
-          company: mockFound.data.nome_empresa || 'Empresa Contratante',
-          location: mockFound.data.cidade_estado || 'Brasil',
-          status: 'valid',
-        });
-      } else if (clean.startsWith('CERT-') || clean.length >= 8) {
-        // Validação sintética para qualquer código gerado pelo sistema
-        setResult({
-          code: clean,
-          name: 'Colaborador Certificado',
-          course: 'Treinamento Regulamentar em Segurança Ocupacional',
-          hours: '20 horas',
-          completionDate: '20 de Outubro de 2026',
-          issueDate: '22 de Outubro de 2026',
-          institution: 'Instituto Nacional de Engenharia & Segurança Industrial',
-          instructor: 'Engenheiro de Segurança do Trabalho (CREA Ativo)',
-          company: 'Organização Contratante Registrada',
-          location: 'São Paulo - SP',
-          status: 'valid',
-        });
-      } else {
-        setResult(null);
-      }
-    }, 400);
+    }
   };
 
-  const handleQuickCode = (code: string) => {
+  const handleQuickCode = async (code: string) => {
     setSearchCode(code);
-    const mock = MOCK_PARTICIPANTS.find((m) => m.data.codigo_autenticidade === code);
-    if (mock) {
-      setResult({
-        code: mock.data.codigo_autenticidade || code,
-        name: mock.data.nome_colaborador,
-        course: mock.data.nome_curso,
-        hours: mock.data.carga_horaria,
-        completionDate: mock.data.data_realizacao,
-        issueDate: mock.data.data_emissao,
-        institution: mock.data.instituicao_ensino,
-        instructor: mock.data.instrutor,
-        company: mock.data.nome_empresa,
-        location: mock.data.cidade_estado,
-        status: 'valid',
-      });
-      setHasSearched(true);
+    setIsSearching(true);
+    setHasSearched(true);
+    try {
+      const found = await CertificateRegistry.findByCode(code);
+      setResult(found);
+    } catch {
+      setResult(null);
+    } finally {
+      setIsSearching(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-amber-400 selection:text-slate-950">
+    <div className="min-h-screen flex flex-col bg-bg text-text selection:bg-brand-soft selection:text-brand">
       <Navbar activeTab="verify" />
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-10 space-y-8">
         {/* Header */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-soft border border-brand/20 text-brand text-xs font-semibold">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Portal Oficial de Verificação Pública</span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Validação de Autenticidade de <span className="text-amber-400">Certificados</span>
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-text tracking-tight">
+            Validação de Autenticidade de <span className="text-brand">Certificados</span>
           </h1>
 
-          <p className="text-sm text-slate-400 max-w-xl mx-auto">
-            Consulte a autenticidade e validade de certificados e atestados de treinamento emitidos pela plataforma CertificaFlow.
+          <p className="text-sm text-text-muted max-w-xl mx-auto leading-relaxed">
+            Consulte a autenticidade e validade de certificados regulamentares (NRs, CIPA, SST) emitidos pela plataforma CertificaFlow.
           </p>
         </div>
 
         {/* Search Card */}
-        <div className="rounded-2xl glass-panel border border-white/10 p-6 shadow-2xl">
+        <div className="rounded-xl bg-surface border border-border p-6 shadow-xs">
           <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
-              <Hash className="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400" />
+              <Hash className="w-4 h-4 absolute left-3.5 top-3.5 text-text-muted" />
               <input
                 type="text"
                 value={searchCode}
                 onChange={(e) => setSearchCode(e.target.value)}
-                placeholder="Exemplo: CERT-2026-88A1-77BC"
-                className="w-full pl-10 pr-4 py-3 bg-slate-900/90 border border-white/10 rounded-xl text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 transition-colors uppercase tracking-wider"
+                placeholder="Exemplo: CF-2026-88A1-77BC"
+                className="w-full pl-10 pr-4 py-2.5 bg-surface border border-border rounded-lg text-sm font-mono text-text placeholder:text-text-muted focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all uppercase tracking-wider"
               />
             </div>
 
             <button
               type="submit"
-              disabled={isSearching}
-              className="px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-lg shadow-amber-500/25 transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+              disabled={isSearching || !searchCode.trim()}
+              className="px-6 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-brand hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-xs transition-colors flex items-center justify-center gap-2 shrink-0 cursor-pointer"
             >
               <Search className="w-4 h-4 stroke-[2.5]" />
-              <span>{isSearching ? 'Verificando...' : 'Verificar Certificado'}</span>
+              <span>{isSearching ? 'Consultando...' : 'Verificar Certificado'}</span>
             </button>
           </form>
 
           {/* Quick test pills */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-            <span className="text-[11px]">Testar códigos de exemplo:</span>
-            {MOCK_PARTICIPANTS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => handleQuickCode(m.data.codigo_autenticidade)}
-                className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 border border-white/5 text-amber-300 font-mono text-[11px] transition-colors"
-              >
-                {m.data.codigo_autenticidade}
-              </button>
-            ))}
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-text-muted">
+            <span className="text-[11px]">Exemplos para conferência:</span>
+            <button
+              type="button"
+              onClick={() => handleQuickCode('CF-2026-88A1-77BC')}
+              className="px-2.5 py-1 rounded-md bg-surface-2 hover:bg-brand-soft border border-border text-brand font-mono text-[11px] transition-colors"
+            >
+              CF-2026-88A1-77BC (Válido)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickCode('CF-2026-11C3-99DE')}
+              className="px-2.5 py-1 rounded-md bg-surface-2 hover:bg-rose-50 border border-border text-danger font-mono text-[11px] transition-colors"
+            >
+              CF-2026-11C3-99DE (Revogado)
+            </button>
           </div>
         </div>
 
@@ -185,106 +126,144 @@ export default function VerificarPage() {
         {hasSearched && (
           <div>
             {result ? (
-              <div className="rounded-2xl glass-panel border border-emerald-500/30 overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
+              <div
+                className={`rounded-xl bg-surface border overflow-hidden shadow-xs animate-in zoom-in-95 duration-200 ${
+                  result.status === 'valid' ? 'border-brand/40' : 'border-rose-300'
+                }`}
+              >
                 {/* Result Header Banner */}
-                <div className="px-6 py-5 bg-gradient-to-r from-emerald-950/60 to-slate-950 border-b border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div
+                  className={`px-6 py-5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    result.status === 'valid'
+                      ? 'bg-brand-soft/40 border-brand/20'
+                      : 'bg-rose-50/60 border-rose-200'
+                  }`}
+                >
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/10 shrink-0">
-                      <CheckCircle2 className="w-7 h-7" />
+                    <div
+                      className={`w-11 h-11 rounded-lg border flex items-center justify-center shadow-xs shrink-0 ${
+                        result.status === 'valid'
+                          ? 'bg-brand text-white border-brand'
+                          : 'bg-danger text-white border-danger'
+                      }`}
+                    >
+                      {result.status === 'valid' ? (
+                        <CheckCircle2 className="w-6 h-6" />
+                      ) : (
+                        <XCircle className="w-6 h-6" />
+                      )}
                     </div>
+
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-emerald-400 text-xs font-bold uppercase tracking-wider">
-                          Status: Autêntico & Válido
+                        <span className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                          Código de Registro
                         </span>
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                        <code className="px-2 py-0.5 rounded bg-surface border border-border font-mono font-bold text-xs text-text">
+                          {result.code}
+                        </code>
                       </div>
-                      <h2 className="text-xl font-bold text-white tracking-tight">
-                        Certificado Registrado com Sucesso
+
+                      <h2 className="text-base font-extrabold text-text mt-0.5">
+                        {result.status === 'valid'
+                          ? 'Certificado Válido e Autêntico'
+                          : 'Certificado Revogado / Invalidadado'}
                       </h2>
                     </div>
                   </div>
 
-                  <div className="text-left sm:text-right font-mono text-xs">
-                    <span className="text-slate-400 block text-[10px]">CÓDIGO DE REGISTRO</span>
-                    <span className="text-amber-400 font-bold tracking-wider">{result.code}</span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
+                        result.status === 'valid'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-rose-50 text-danger border-rose-200'
+                      }`}
+                    >
+                      {result.status === 'valid' ? 'Status: Regular' : 'Status: Revogado'}
+                    </span>
                   </div>
                 </div>
 
-                {/* Details Grid */}
-                <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-                  <div className="space-y-4">
-                    <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/5 space-y-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
-                        <User className="w-3 h-3 text-amber-400" /> Colaborador Certificado
-                      </span>
-                      <p className="text-sm font-bold text-white">{result.name}</p>
-                    </div>
+                {/* Revocation Warning if applicable */}
+                {result.status === 'revoked' && (
+                  <div className="px-6 py-3 bg-rose-50 border-b border-rose-200 flex items-center gap-2 text-xs text-danger">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>
+                      Este certificado foi oficialmente revogado pelo emissor
+                      {result.revocationReason ? `: "${result.revocationReason}"` : '.'}
+                    </span>
+                  </div>
+                )}
 
-                    <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/5 space-y-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
-                        <Award className="w-3 h-3 text-amber-400" /> Curso / Treinamento
-                      </span>
-                      <p className="text-sm font-bold text-slate-200">{result.course}</p>
+                {/* Certificate Details Grid */}
+                <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="p-3.5 rounded-lg bg-surface-2 border border-border space-y-1">
+                    <div className="flex items-center gap-1.5 text-text-muted">
+                      <User className="w-3.5 h-3.5 text-brand" />
+                      <span className="font-semibold uppercase tracking-wider text-[10px]">Titular / Colaborador</span>
                     </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="p-3 rounded-xl bg-slate-900/60 border border-white/5 space-y-0.5">
-                        <span className="text-[10px] uppercase text-slate-400 flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-amber-400" /> Carga Horária
-                        </span>
-                        <p className="font-semibold text-white">{result.hours}</p>
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-slate-900/60 border border-white/5 space-y-0.5">
-                        <span className="text-[10px] uppercase text-slate-400 flex items-center gap-1">
-                          <Calendar className="w-3 h-3 text-amber-400" /> Data de Emissão
-                        </span>
-                        <p className="font-semibold text-white">{result.issueDate}</p>
-                      </div>
-                    </div>
+                    <p className="text-sm font-bold text-text truncate">{result.recipientName}</p>
+                    <p className="text-[11px] text-text-muted">CPF com mascaramento de privacidade</p>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/5 space-y-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
-                        <Building2 className="w-3 h-3 text-amber-400" /> Instituição Capacitadora
-                      </span>
-                      <p className="text-xs font-semibold text-slate-200">{result.institution}</p>
+                  <div className="p-3.5 rounded-lg bg-surface-2 border border-border space-y-1">
+                    <div className="flex items-center gap-1.5 text-text-muted">
+                      <Award className="w-3.5 h-3.5 text-brand" />
+                      <span className="font-semibold uppercase tracking-wider text-[10px]">Curso / Treinamento</span>
                     </div>
-
-                    <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/5 space-y-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
-                        <User className="w-3 h-3 text-amber-400" /> Instrutor / Responsável Técnico
-                      </span>
-                      <p className="text-xs font-semibold text-slate-200">{result.instructor}</p>
-                    </div>
-
-                    <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/5 space-y-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
-                        <Building2 className="w-3 h-3 text-amber-400" /> Empresa do Colaborador
-                      </span>
-                      <p className="text-xs font-semibold text-slate-200">{result.company}</p>
-                    </div>
+                    <p className="text-sm font-bold text-text truncate">{result.courseName}</p>
+                    <p className="text-[11px] text-text-muted">Treinamento Regulamentar</p>
                   </div>
-                </div>
 
-                {/* LGPD Safety Notice */}
-                <div className="px-6 py-3.5 bg-slate-950/80 border-t border-white/5 flex items-center gap-3 text-[11px] text-slate-400">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <p>
-                    <strong>Conformidade LGPD:</strong> Em cumprimento à Lei nº 13.709/2018, dados pessoais como CPF, RG e contato não são expostos na consulta pública para resguardar a privacidade do titular.
-                  </p>
+                  <div className="p-3.5 rounded-lg bg-surface-2 border border-border space-y-1">
+                    <div className="flex items-center gap-1.5 text-text-muted">
+                      <Clock className="w-3.5 h-3.5 text-brand" />
+                      <span className="font-semibold uppercase tracking-wider text-[10px]">Carga Horária</span>
+                    </div>
+                    <p className="text-sm font-bold text-text">{result.workloadHours || '-'}</p>
+                    <p className="text-[11px] text-text-muted">Conforme Norma Regulamentadora</p>
+                  </div>
+
+                  <div className="p-3.5 rounded-lg bg-surface-2 border border-border space-y-1">
+                    <div className="flex items-center gap-1.5 text-text-muted">
+                      <Calendar className="w-3.5 h-3.5 text-brand" />
+                      <span className="font-semibold uppercase tracking-wider text-[10px]">Data de Emissão</span>
+                    </div>
+                    <p className="text-sm font-bold text-text">{result.issueDate || '-'}</p>
+                    <p className="text-[11px] text-text-muted">Registro em sistema</p>
+                  </div>
+
+                  <div className="sm:col-span-2 p-3.5 rounded-lg bg-surface-2 border border-border space-y-1">
+                    <div className="flex items-center gap-1.5 text-text-muted">
+                      <Building2 className="w-3.5 h-3.5 text-brand" />
+                      <span className="font-semibold uppercase tracking-wider text-[10px]">Emissor Responsável</span>
+                    </div>
+                    <p className="text-sm font-bold text-text">{result.institutionName || result.companyName || 'Organização Certificadora'}</p>
+                  </div>
+
+                  {result.documentHash && (
+                    <div className="sm:col-span-2 p-3.5 rounded-lg bg-surface-2 border border-border space-y-1">
+                      <div className="flex items-center gap-1.5 text-text-muted">
+                        <FileText className="w-3.5 h-3.5 text-brand" />
+                        <span className="font-semibold uppercase tracking-wider text-[10px]">Assinatura Criptográfica (SHA-256)</span>
+                      </div>
+                      <p className="font-mono text-[11px] text-text truncate select-all">{result.documentHash}</p>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
-              <div className="rounded-2xl glass-panel border border-red-500/20 p-8 text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center mx-auto">
+              /* Not Found Card */
+              <div className="rounded-xl bg-surface border border-border p-8 text-center space-y-3 shadow-xs">
+                <div className="w-12 h-12 rounded-xl bg-surface-2 text-text-muted flex items-center justify-center mx-auto mb-2">
                   <AlertTriangle className="w-6 h-6" />
                 </div>
-                <h3 className="text-lg font-bold text-white">Certificado Não Encontrado</h3>
-                <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  O código informado (<span className="text-red-300 font-mono">{searchCode}</span>) não foi localizado no registro. Verifique a grafia ou consulte a instituição emissora.
+                <h3 className="text-base font-bold text-text">Certificado Não Encontrado</h3>
+                <p className="text-xs text-text-muted max-w-md mx-auto leading-relaxed">
+                  Não foi localizado nenhum certificado ativo ou registrado com o código digitado (
+                  <strong className="font-mono text-text">{searchCode.trim().toUpperCase()}</strong>
+                  ). Verifique a digitação ou consulte a instituição emissora.
                 </p>
               </div>
             )}

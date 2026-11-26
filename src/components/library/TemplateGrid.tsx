@@ -47,14 +47,11 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
   // Filter templates
   const filteredTemplates = useMemo(() => {
     return initialTemplates.filter((t) => {
-      // Status filter
       if (statusFilter === 'active' && t.isArchived) return false;
       if (statusFilter === 'archived' && !t.isArchived) return false;
 
-      // Category filter
       if (selectedCategory !== 'all' && t.category !== selectedCategory) return false;
 
-      // Search query
       if (search.trim()) {
         const q = search.toLowerCase();
         const matchesName = t.name.toLowerCase().includes(q);
@@ -134,54 +131,54 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 sm:space-y-8">
       {/* Hero Section */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-white/10">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-border">
         <div>
           <div className="flex items-center gap-2 mb-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-600/10 text-amber-300 border border-blue-600/20">
-              SaaS Treinamentos & NRs
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-soft text-brand border border-brand/20">
+              Treinamentos Regulamentares (NRs)
             </span>
-            <span className="text-xs text-slate-500">
-              {filteredTemplates.length} de {initialTemplates.length} modelos exibidos
+            <span className="text-xs text-text-muted">
+              {filteredTemplates.length} de {initialTemplates.length} modelos
             </span>
           </div>
-          <h1 className="text-3xl font-extrabold text-slate-100 tracking-tight">
-            Biblioteca de Modelos de Certificados
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-text tracking-tight">
+            Biblioteca de Modelos
           </h1>
-          <p className="text-sm text-slate-500 mt-1 max-w-2xl">
-            Crie, personalize e gerencie os layouts visuais da sua organização com campos dinâmicos prontos para emissão em lote.
+          <p className="text-sm text-text-muted mt-1 max-w-2xl leading-relaxed">
+            Configure e gerencie modelos visuais com layout vetorial preciso, preparados para impressão e validação por QR Code.
           </p>
         </div>
 
         {/* Quick Toolbar */}
-        <div className="flex items-center gap-3">
-          <label className="px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 border border-white/10 text-slate-200 cursor-pointer flex items-center gap-2 transition-colors">
-            <Upload className="w-3.5 h-3.5 text-blue-400" />
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <label className="px-3 py-2 rounded-lg text-xs font-semibold bg-surface hover:bg-surface-2 border border-border text-text cursor-pointer flex items-center gap-1.5 transition-colors shadow-xs">
+            <Upload className="w-3.5 h-3.5 text-text-muted" />
             <span>Importar JSON</span>
             <input type="file" accept=".json" onChange={handleImportJsonFile} className="hidden" />
           </label>
 
           <button
             onClick={handleResetDefaults}
-            className="px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 border border-white/10 text-slate-300 hover:text-slate-100 flex items-center gap-2 transition-colors"
+            className="px-3 py-2 rounded-lg text-xs font-semibold bg-surface hover:bg-surface-2 border border-border text-text-muted hover:text-text flex items-center gap-1.5 transition-colors shadow-xs"
             title="Recarregar presets oficiais"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+            <RotateCcw className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Restaurar Presets</span>
           </button>
 
           <Link
             href="/lotes"
-            className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-md flex items-center gap-2 transition-all"
+            className="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-surface-2 hover:bg-brand-soft text-brand border border-border flex items-center gap-1.5 transition-colors"
           >
-            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <Sparkles className="w-4 h-4 text-brand" />
             <span>Geração em Lote</span>
           </Link>
 
           <Link
             href="/editor"
-            className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-blue-600 to-amber-600 hover:from-blue-600 hover:to-blue-600 text-slate-950 shadow-lg shadow-blue-600/25 flex items-center gap-2 transition-all"
+            className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-brand hover:bg-brand-hover text-white shadow-xs flex items-center gap-1.5 transition-colors"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Criar Modelo</span>
@@ -190,22 +187,22 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
       </div>
 
       {/* Filters Bar */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+      <div className="space-y-3 sm:space-y-4">
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           {/* Search Box */}
           <div className="relative w-full sm:max-w-md">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por nome, treinamento ou categoria..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-800/80 border border-white/10 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-600/50 focus:ring-1 focus:ring-blue-600/50 transition-all"
+              placeholder="Buscar por nome ou categoria..."
+              className="w-full pl-10 pr-4 py-2 rounded-lg bg-surface border border-border text-sm text-text placeholder:text-text-muted focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
             />
             {search && (
               <button
                 onClick={() => setSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500 hover:text-slate-100"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text"
               >
                 Limpar
               </button>
@@ -213,33 +210,33 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
           </div>
 
           {/* Status Segmented Control */}
-          <div className="flex items-center p-1 rounded-xl bg-slate-800/80 border border-white/10 text-xs">
+          <div className="flex items-center p-1 rounded-lg bg-surface-2 border border-border text-xs self-start sm:self-auto">
             <button
               onClick={() => setStatusFilter('active')}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
                 statusFilter === 'active'
-                  ? 'bg-blue-600/20 text-amber-300 font-semibold border border-blue-600/30'
-                  : 'text-slate-500 hover:text-slate-100'
+                  ? 'bg-surface text-brand font-semibold shadow-xs'
+                  : 'text-text-muted hover:text-text'
               }`}
             >
               Ativos
             </button>
             <button
               onClick={() => setStatusFilter('archived')}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
                 statusFilter === 'archived'
-                  ? 'bg-blue-600/20 text-amber-300 font-semibold border border-blue-600/30'
-                  : 'text-slate-500 hover:text-slate-100'
+                  ? 'bg-surface text-brand font-semibold shadow-xs'
+                  : 'text-text-muted hover:text-text'
               }`}
             >
               Arquivados
             </button>
             <button
               onClick={() => setStatusFilter('all')}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
                 statusFilter === 'all'
-                  ? 'bg-blue-600/20 text-amber-300 font-semibold border border-blue-600/30'
-                  : 'text-slate-500 hover:text-slate-100'
+                  ? 'bg-surface text-brand font-semibold shadow-xs'
+                  : 'text-text-muted hover:text-text'
               }`}
             >
               Todos
@@ -248,13 +245,13 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
         </div>
 
         {/* Categories Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
           <button
             onClick={() => setSelectedCategory('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors ${
+            className={`px-3 py-1.5 rounded-md text-xs whitespace-nowrap transition-colors ${
               selectedCategory === 'all'
-                ? 'bg-slate-100 text-slate-900 font-bold shadow'
-                : 'bg-slate-800/60 text-slate-500 hover:text-slate-100 hover:bg-white border border-white/5'
+                ? 'bg-brand text-white font-semibold'
+                : 'bg-surface text-text-muted hover:text-text hover:bg-surface-2 border border-border'
             }`}
           >
             Todas as Categorias
@@ -263,10 +260,10 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 rounded-md text-xs whitespace-nowrap transition-colors ${
                 selectedCategory === cat
-                  ? 'bg-blue-600 text-slate-950 font-bold shadow'
-                  : 'bg-slate-800/60 text-slate-500 hover:text-slate-100 hover:bg-white border border-white/5'
+                  ? 'bg-brand text-white font-semibold'
+                  : 'bg-surface text-text-muted hover:text-text hover:bg-surface-2 border border-border'
               }`}
             >
               {cat}
@@ -277,7 +274,7 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
 
       {/* Grid of Templates */}
       {filteredTemplates.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
           {filteredTemplates.map((template) => (
             <TemplateCard
               key={template.id}
@@ -295,17 +292,17 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
         </div>
       ) : (
         /* Empty State */
-        <div className="text-center py-16 px-4 rounded-2xl border border-dashed border-white/10 bg-white/30">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4 text-slate-500">
+        <div className="text-center py-16 px-4 rounded-xl border border-dashed border-border bg-surface">
+          <div className="w-12 h-12 rounded-xl bg-surface-2 flex items-center justify-center mx-auto mb-4 text-text-muted">
             <Layers className="w-6 h-6" />
           </div>
-          <h3 className="text-lg font-semibold text-slate-100">Nenhum modelo encontrado</h3>
-          <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
+          <h3 className="text-base font-semibold text-text">Nenhum modelo encontrado</h3>
+          <p className="text-xs text-text-muted mt-1 max-w-sm mx-auto">
             {search || selectedCategory !== 'all' || statusFilter !== 'active'
-              ? 'Tente ajustar os filtros de busca ou categoria para localizar o modelo desejado.'
-              : 'Você ainda não possui modelos salvos. Comece criando seu primeiro certificado ou restaure os presets oficiais.'}
+              ? 'Tente ajustar os filtros de busca para localizar o modelo desejado.'
+              : 'Você ainda não possui modelos salvos. Crie seu primeiro certificado ou restaure os presets oficiais.'}
           </p>
-          <div className="mt-6 flex items-center justify-center gap-3">
+          <div className="mt-5 flex items-center justify-center gap-3">
             {(search || selectedCategory !== 'all' || statusFilter !== 'active') && (
               <button
                 onClick={() => {
@@ -313,14 +310,14 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
                   setSelectedCategory('all');
                   setStatusFilter('active');
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-100 hover:bg-slate-700 transition-colors"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-2 text-text hover:bg-border transition-colors"
               >
                 Limpar Filtros
               </button>
             )}
             <Link
               href="/editor"
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-slate-950 hover:bg-amber-300 transition-colors flex items-center gap-2"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-brand text-white hover:bg-brand-hover transition-colors flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               Criar Novo Modelo
@@ -331,33 +328,43 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
 
       {/* Duplicate Modal Dialog */}
       {duplicateTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl glass-dropdown p-6 border border-white/10 shadow-2xl">
-            <h3 className="text-lg font-bold text-slate-100 mb-1">Duplicar Modelo</h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Crie uma cópia independente de <strong>&ldquo;{duplicateTarget.name}&rdquo;</strong> para personalizar.
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="duplicate-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
+        >
+          <div className="w-full max-w-md rounded-xl bg-surface p-6 border border-border shadow-2xl">
+            <h3 id="duplicate-dialog-title" className="text-base font-bold text-text mb-1">
+              Duplicar Modelo
+            </h3>
+            <p className="text-xs text-text-muted mb-4">
+              Crie uma cópia independente de <strong>&ldquo;{duplicateTarget.name}&rdquo;</strong>.
             </p>
-            <div className="space-y-3">
-              <label className="text-xs font-medium text-slate-300">Nome do Novo Modelo</label>
+            <div className="space-y-2">
+              <label htmlFor="dup-input-name" className="text-xs font-medium text-text">
+                Nome do Novo Modelo
+              </label>
               <input
+                id="dup-input-name"
                 type="text"
                 value={duplicateName}
                 onChange={(e) => setDuplicateName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm text-slate-100 focus:outline-none focus:border-blue-600"
-                placeholder="Ex: NR-20 Atualização Anual..."
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-sm text-text focus:outline-none focus:border-brand"
+                placeholder="Ex: NR-20 Atualização..."
                 autoFocus
               />
             </div>
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-5 flex items-center justify-end gap-2.5">
               <button
                 onClick={() => setDuplicateTarget(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-100 hover:bg-white/5 transition-colors"
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold text-text-muted hover:text-text hover:bg-surface-2 transition-colors"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleDuplicateConfirm}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-slate-950 hover:bg-amber-300 transition-colors"
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-brand hover:bg-brand-hover text-white transition-colors"
               >
                 Confirmar e Duplicar
               </button>
@@ -368,25 +375,32 @@ export const TemplateGrid: React.FC<TemplateGridProps> = ({
 
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl glass-dropdown p-6 border border-rose-500/30 shadow-2xl">
-            <div className="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center mb-3">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
+        >
+          <div className="w-full max-w-md rounded-xl bg-surface p-6 border border-border shadow-2xl">
+            <div className="w-9 h-9 rounded-lg bg-rose-50 text-danger flex items-center justify-center mb-3">
               <AlertCircle className="w-5 h-5" />
             </div>
-            <h3 className="text-lg font-bold text-slate-100 mb-1">Excluir Modelo?</h3>
-            <p className="text-xs text-slate-500 mb-6 leading-relaxed">
+            <h3 id="delete-dialog-title" className="text-base font-bold text-text mb-1">
+              Excluir Modelo?
+            </h3>
+            <p className="text-xs text-text-muted mb-5 leading-relaxed">
               Tem certeza que deseja excluir o modelo <strong>&ldquo;{deleteTarget.name}&rdquo;</strong>? Esta ação removerá a configuração do certificado da biblioteca da sua organização.
             </p>
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex items-center justify-end gap-2.5">
               <button
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-100 hover:bg-white/5 transition-colors"
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold text-text-muted hover:text-text hover:bg-surface-2 transition-colors"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleDeleteConfirm}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-slate-100 transition-colors"
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-danger hover:bg-rose-700 text-white transition-colors"
               >
                 Sim, Excluir Modelo
               </button>
