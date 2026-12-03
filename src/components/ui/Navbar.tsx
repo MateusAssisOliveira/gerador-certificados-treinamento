@@ -2,15 +2,31 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Award, Layers, Plus, FileSpreadsheet, ShieldCheck, Menu, X } from 'lucide-react';
+import {
+  Award,
+  Layers,
+  Plus,
+  FileSpreadsheet,
+  ShieldCheck,
+  CreditCard,
+  Menu,
+  X,
+} from 'lucide-react';
 
 interface NavbarProps {
-  activeTab?: 'library' | 'editor' | 'batch' | 'verify';
+  activeTab?: 'home' | 'library' | 'editor' | 'batch' | 'verify' | 'plans';
   activeCount?: number;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab = 'library', activeCount = 4 }) => {
+export const Navbar: React.FC<NavbarProps> = ({ activeTab = 'home', activeCount }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const linkClass = (active: boolean) =>
+    `px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
+      active
+        ? 'bg-accent-soft text-accent font-semibold'
+        : 'text-text-muted hover:text-text hover:bg-surface-2'
+    }`;
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border bg-surface/95 backdrop-blur-md">
@@ -31,49 +47,35 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab = 'library', activeCou
 
           {/* Desktop Navigation Links */}
           <nav className="hidden md:flex items-center gap-1" aria-label="Navegação principal">
-            <Link
-              href="/"
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
-                activeTab === 'library'
-                  ? 'bg-accent-soft text-accent font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'
-              }`}
-            >
+            <Link href="/" className={linkClass(activeTab === 'library' || activeTab === 'home')}>
               <Layers className="w-4 h-4" />
               <span>Modelos</span>
-              <span
-                className={`text-[11px] px-1.5 py-0.2 rounded-md font-medium ${
-                  activeTab === 'library'
-                    ? 'bg-surface text-accent'
-                    : 'bg-surface-2 text-text-muted'
-                }`}
-              >
-                {activeCount}
-              </span>
+              {typeof activeCount === 'number' && (
+                <span
+                  className={`text-[11px] px-1.5 py-0.2 rounded-md font-medium ${
+                    activeTab === 'library' || activeTab === 'home'
+                      ? 'bg-surface text-accent'
+                      : 'bg-surface-2 text-text-muted'
+                  }`}
+                >
+                  {activeCount}
+                </span>
+              )}
             </Link>
 
-            <Link
-              href="/lotes"
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
-                activeTab === 'batch'
-                  ? 'bg-accent-soft text-accent font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'
-              }`}
-            >
+            <Link href="/lotes" className={linkClass(activeTab === 'batch')}>
               <FileSpreadsheet className="w-4 h-4" />
-              <span>Geração em Lote</span>
+              <span>Emissão em Lote</span>
             </Link>
 
-            <Link
-              href="/verificar"
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
-                activeTab === 'verify'
-                  ? 'bg-accent-soft text-accent font-semibold'
-                  : 'text-text-muted hover:text-text hover:bg-surface-2'
-              }`}
-            >
+            <Link href="/verificar" className={linkClass(activeTab === 'verify')}>
               <ShieldCheck className="w-4 h-4" />
               <span>Verificador</span>
+            </Link>
+
+            <Link href="/planos" className={linkClass(activeTab === 'plans')}>
+              <CreditCard className="w-4 h-4" />
+              <span>Planos</span>
             </Link>
           </nav>
         </div>
@@ -107,7 +109,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab = 'library', activeCou
             href="/"
             onClick={() => setMobileMenuOpen(false)}
             className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium ${
-              activeTab === 'library'
+              activeTab === 'library' || activeTab === 'home'
                 ? 'bg-accent-soft text-accent font-semibold'
                 : 'text-text-muted hover:text-text hover:bg-surface-2'
             }`}
@@ -116,9 +118,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab = 'library', activeCou
               <Layers className="w-4 h-4" />
               <span>Modelos</span>
             </div>
-            <span className="text-xs px-2 py-0.5 rounded-md bg-surface text-text-muted">
-              {activeCount}
-            </span>
+            {typeof activeCount === 'number' && (
+              <span className="text-xs px-2 py-0.5 rounded-md bg-surface text-text-muted">
+                {activeCount}
+              </span>
+            )}
           </Link>
 
           <Link
@@ -131,7 +135,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab = 'library', activeCou
             }`}
           >
             <FileSpreadsheet className="w-4 h-4" />
-            <span>Geração em Lote</span>
+            <span>Emissão em Lote</span>
           </Link>
 
           <Link
@@ -145,6 +149,19 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab = 'library', activeCou
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Verificador</span>
+          </Link>
+
+          <Link
+            href="/planos"
+            onClick={() => setMobileMenuOpen(false)}
+            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium ${
+              activeTab === 'plans'
+                ? 'bg-accent-soft text-accent font-semibold'
+                : 'text-text-muted hover:text-text hover:bg-surface-2'
+            }`}
+          >
+            <CreditCard className="w-4 h-4" />
+            <span>Planos</span>
           </Link>
         </div>
       )}
