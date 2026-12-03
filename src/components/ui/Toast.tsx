@@ -42,15 +42,15 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
   }, [toast.id, onDismiss]);
 
   const icons = {
-    success: <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />,
+    success: <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />,
     error: <AlertCircle className="w-4 h-4 text-danger shrink-0" />,
-    info: <Info className="w-4 h-4 text-brand shrink-0" />,
+    info: <Info className="w-4 h-4 text-accent-text shrink-0" />,
   };
 
   const styleByStatus = {
-    success: 'border-emerald-200 bg-surface text-text shadow-md',
-    error: 'border-rose-200 bg-surface text-text shadow-md',
-    info: 'border-border bg-surface text-text shadow-md',
+    success: 'border-brand/30 bg-surface text-text shadow-lg',
+    error: 'border-danger/30 bg-surface text-text shadow-lg',
+    info: 'border-accent/30 bg-surface text-text shadow-lg',
   };
 
   return (

@@ -14,6 +14,7 @@ import {
   Maximize2,
   Check,
   RotateCw,
+  Trash2,
 } from 'lucide-react';
 import { Orientation } from '@/types/certificate';
 
@@ -24,6 +25,10 @@ interface EditorHeaderProps {
   onCategoryChange: (cat: string) => void;
   orientation: Orientation;
   onOrientationChange: (orientation: Orientation) => void;
+  activeSide: 'front' | 'back';
+  hasBackPage: boolean;
+  onChangeSide: (side: 'front' | 'back') => void;
+  onRemoveBackPage: () => void;
   zoom: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -46,6 +51,10 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   onCategoryChange,
   orientation,
   onOrientationChange,
+  activeSide,
+  hasBackPage,
+  onChangeSide,
+  onRemoveBackPage,
   zoom,
   onZoomIn,
   onZoomOut,
@@ -95,8 +104,46 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
         </div>
       </div>
 
-      {/* Middle: Undo/Redo, Orientation & Zoom Controls */}
-      <div className="hidden lg:flex items-center gap-1 p-1 rounded-lg bg-surface-2 border border-border text-xs">
+      {/* Middle: Frente/Verso, Undo/Redo, Orientation & Zoom Controls */}
+      <div className="flex items-center gap-1.5">
+        {/* Frente / Verso Switcher (always visible on all viewports) */}
+        <div className="flex items-center p-0.5 rounded-lg bg-surface-2 border border-border text-xs">
+          <button
+            type="button"
+            onClick={() => onChangeSide('front')}
+            className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+              activeSide === 'front'
+                ? 'bg-surface text-text shadow-xs'
+                : 'text-text-muted hover:text-text'
+            }`}
+          >
+            Frente
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeSide('back')}
+            className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer flex items-center gap-1 ${
+              activeSide === 'back'
+                ? 'bg-accent text-white shadow-xs'
+                : 'text-text-muted hover:text-text'
+            }`}
+            title={hasBackPage ? 'Editar Verso do Certificado' : 'Ativar Verso (Conteúdo Programático)'}
+          >
+            <span>{hasBackPage ? 'Verso' : '+ Verso'}</span>
+          </button>
+          {hasBackPage && activeSide === 'back' && (
+            <button
+              type="button"
+              onClick={onRemoveBackPage}
+              className="p-1 ml-0.5 rounded-md text-text-muted hover:text-danger hover:bg-danger/10 transition-colors cursor-pointer"
+              title="Remover verso (voltar para certificado de 1 página)"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+
+        <div className="hidden xl:flex items-center gap-1 p-1 rounded-lg bg-surface-2 border border-border text-xs">
         {/* Undo / Redo */}
         <button
           onClick={onUndo}
@@ -154,6 +201,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
         >
           <Maximize2 className="w-3.5 h-3.5" />
         </button>
+        </div>
       </div>
 
       {/* Right: Preview, Export & Save */}
@@ -181,7 +229,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
           className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${
             isDirty
               ? 'bg-accent hover:bg-accent-hover text-white'
-              : 'bg-brand hover:bg-brand-hover text-white'
+              : 'bg-brand hover:bg-brand-hover text-brand-fg'
           }`}
         >
           {isDirty ? (

@@ -73,6 +73,9 @@ export interface CertificateTemplate {
   marginMm: number; // default safety margin, e.g. 15mm
   background: CertificateBackground;
   elements: CanvasElement[];
+  hasBackPage?: boolean;
+  backBackground?: CertificateBackground;
+  backElements?: CanvasElement[];
   thumbnail?: string; // Base64 thumbnail preview
   isArchived: boolean;
   version: number;

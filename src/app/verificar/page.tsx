@@ -95,7 +95,7 @@ export default function VerificarPage() {
             <button
               type="submit"
               disabled={isSearching || !searchCode.trim()}
-              className="px-6 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-brand hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-xs transition-colors flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+              className="px-6 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-brand hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed text-brand-fg shadow-xs transition-colors flex items-center justify-center gap-2 shrink-0 cursor-pointer"
             >
               <Search className="w-4 h-4 stroke-[2.5]" />
               <span>{isSearching ? 'Consultando...' : 'Verificar Certificado'}</span>
@@ -115,7 +115,7 @@ export default function VerificarPage() {
             <button
               type="button"
               onClick={() => handleQuickCode('CF-2026-11C3-99DE')}
-              className="px-2.5 py-1 rounded-md bg-surface-2 hover:bg-rose-50 border border-border text-danger font-mono text-[11px] transition-colors"
+              className="px-2.5 py-1 rounded-md bg-surface-2 hover:bg-danger/10 border border-border text-danger font-mono text-[11px] transition-colors"
             >
               CF-2026-11C3-99DE (Revogado)
             </button>
@@ -128,22 +128,22 @@ export default function VerificarPage() {
             {result ? (
               <div
                 className={`rounded-xl bg-surface border overflow-hidden shadow-xs animate-in zoom-in-95 duration-200 ${
-                  result.status === 'valid' ? 'border-brand/40' : 'border-rose-300'
+                  result.status === 'valid' ? 'border-brand/40' : 'border-danger/40'
                 }`}
               >
                 {/* Result Header Banner */}
                 <div
                   className={`px-6 py-5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                     result.status === 'valid'
-                      ? 'bg-brand-soft/40 border-brand/20'
-                      : 'bg-rose-50/60 border-rose-200'
+                      ? 'bg-brand-soft/60 border-brand/20'
+                      : 'bg-danger/10 border-danger/20'
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
                       className={`w-11 h-11 rounded-lg border flex items-center justify-center shadow-xs shrink-0 ${
                         result.status === 'valid'
-                          ? 'bg-brand text-white border-brand'
+                          ? 'bg-brand text-brand-fg border-brand'
                           : 'bg-danger text-white border-danger'
                       }`}
                     >
@@ -176,8 +176,8 @@ export default function VerificarPage() {
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
                         result.status === 'valid'
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          : 'bg-rose-50 text-danger border-rose-200'
+                          ? 'bg-brand-soft text-brand border-brand/30'
+                          : 'bg-danger/10 text-danger border-danger/30'
                       }`}
                     >
                       {result.status === 'valid' ? 'Status: Regular' : 'Status: Revogado'}
@@ -187,7 +187,7 @@ export default function VerificarPage() {
 
                 {/* Revocation Warning if applicable */}
                 {result.status === 'revoked' && (
-                  <div className="px-6 py-3 bg-rose-50 border-b border-rose-200 flex items-center gap-2 text-xs text-danger">
+                  <div className="px-6 py-3 bg-danger/10 border-b border-danger/20 flex items-center gap-2 text-xs text-danger">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>
                       Este certificado foi oficialmente revogado pelo emissor

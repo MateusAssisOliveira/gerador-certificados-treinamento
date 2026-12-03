@@ -53,6 +53,9 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
     hMm: 0,
   });
 
+  // Inline text editing state
+  const [editingElementId, setEditingElementId] = useState<string | null>(null);
+
   // Magnetic Snap Guides
   const [snapX, setSnapX] = useState<number | null>(null);
   const [snapY, setSnapY] = useState<number | null>(null);
@@ -198,6 +201,12 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
 
   const handleElementPointerDown = (e: React.PointerEvent, el: CanvasElement) => {
     e.stopPropagation();
+    if (editingElementId === el.id) {
+      return;
+    }
+    if (editingElementId && editingElementId !== el.id) {
+      setEditingElementId(null);
+    }
     if (el.locked) {
       onSelectElement(el.id);
       return;
@@ -207,6 +216,16 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
     setIsDragging(true);
     setDragStart({ x: e.clientX, y: e.clientY });
     setElementStart({ xMm: el.xMm, yMm: el.yMm, wMm: el.widthMm, hMm: el.heightMm });
+  };
+
+  const handleElementDoubleClick = (e: React.MouseEvent, el: CanvasElement) => {
+    e.stopPropagation();
+    if (el.locked) return;
+    if (el.type === 'text') {
+      setIsDragging(false);
+      onSelectElement(el.id);
+      setEditingElementId(el.id);
+    }
   };
 
   const handleResizePointerDown = (e: React.PointerEvent, handle: ResizeHandle) => {
@@ -226,20 +245,42 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
   return (
     <div
       ref={containerRef}
-      onClick={() => onSelectElement(null)}
-      className="flex-1 h-full overflow-auto studio-canvas-bg flex items-center justify-center p-4 sm:p-8 select-none relative"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onSelectElement(null);
+        }
+      }}
+      className="flex-1 h-full w-full overflow-auto studio-canvas-bg flex p-4 sm:p-6 lg:p-8 select-none relative"
       style={{ touchAction: 'pan-x pan-y' }}
     >
-      {/* Scaled Certificate Paper */}
+      {/* Scaled Layout Wrapper (prevents transform overflow and negative scroll clipping) */}
       <div
-        className="relative certificate-paper-shadow rounded-sm transition-transform duration-75 origin-center"
+        className="relative m-auto shrink-0"
         style={{
-          width: `${canvasWidthPx}px`,
-          height: `${canvasHeightPx}px`,
-          transform: `scale(${zoom})`,
-          backgroundColor: backgroundColor || '#FFFFFF',
+          width: `${canvasWidthPx * zoom}px`,
+          height: `${canvasHeightPx * zoom}px`,
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            onSelectElement(null);
+          }
         }}
       >
+        {/* Scaled Certificate Paper */}
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              onSelectElement(null);
+            }
+          }}
+          className="relative certificate-paper-shadow rounded-sm origin-top-left"
+          style={{
+            width: `${canvasWidthPx}px`,
+            height: `${canvasHeightPx}px`,
+            transform: `scale(${zoom})`,
+            backgroundColor: backgroundColor || '#FFFFFF',
+          }}
+        >
         {/* Background Image / Overlay if present */}
         {backgroundImageUrl && (
           <img
@@ -249,24 +290,24 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
           />
         )}
 
-        {/* Safety Margin Guide (12mm) */}
+        {/* Safety Margin Guide (5mm printable margin) */}
         <div
-          className="absolute inset-0 border border-dashed border-border pointer-events-none"
+          className="absolute inset-0 border border-dashed border-border/70 pointer-events-none"
           style={{
-            margin: `${12 * PX_PER_MM}px`,
+            margin: `${5 * PX_PER_MM}px`,
           }}
         />
 
         {/* Snap-to-center Guide Lines in Brand Green */}
         {snapX !== null && (
           <div
-            className="absolute top-0 bottom-0 w-0.5 bg-brand z-50 pointer-events-none shadow-[0_0_8px_#0F4C3A]"
+            className="absolute top-0 bottom-0 w-0.5 bg-brand z-50 pointer-events-none shadow-[0_0_8px_#0D7A5F]"
             style={{ left: `${snapX * PX_PER_MM}px` }}
           />
         )}
         {snapY !== null && (
           <div
-            className="absolute left-0 right-0 h-0.5 bg-brand z-50 pointer-events-none shadow-[0_0_8px_#0F4C3A]"
+            className="absolute left-0 right-0 h-0.5 bg-brand z-50 pointer-events-none shadow-[0_0_8px_#0D7A5F]"
             style={{ top: `${snapY * PX_PER_MM}px` }}
           />
         )}
@@ -281,22 +322,28 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
           const widthPx = el.widthMm * PX_PER_MM;
           const heightPx = el.heightMm * PX_PER_MM;
 
+          const isEditing = editingElementId === el.id;
+
           return (
             <div
               key={el.id}
               onPointerDown={(e) => handleElementPointerDown(e, el)}
-              className={`absolute group cursor-move select-none transition-shadow ${
+              onDoubleClick={(e) => handleElementDoubleClick(e, el)}
+              onClick={(e) => e.stopPropagation()}
+              className={`absolute group select-none transition-shadow ${
+                isEditing ? 'cursor-text' : 'cursor-move'
+              } ${
                 isSelected
-                  ? 'ring-2 ring-brand shadow-lg shadow-brand/10 z-40'
-                  : 'hover:ring-1 hover:ring-brand/40'
+                  ? 'ring-2 ring-accent shadow-lg shadow-accent/15'
+                  : 'hover:ring-1 hover:ring-accent/50'
               }`}
               style={{
                 left: `${leftPx}px`,
                 top: `${topPx}px`,
                 width: `${widthPx}px`,
                 height: `${heightPx}px`,
-                zIndex: isSelected ? 40 : el.zIndex,
-                touchAction: 'none',
+                zIndex: el.type === 'frame' ? el.zIndex : isSelected ? 40 : el.zIndex,
+                touchAction: isEditing ? 'auto' : 'none',
               }}
             >
               {/* Element Content based on Type */}
@@ -337,9 +384,9 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
 
               {(el.type === 'text' || el.type === 'variable') && (
                 <div
-                  className={`w-full h-full flex items-center overflow-hidden pointer-events-none ${
-                    el.type === 'variable' ? 'bg-brand-soft/60 rounded px-1' : ''
-                  }`}
+                  className={`w-full h-full flex items-center overflow-hidden ${
+                    isEditing ? 'pointer-events-auto bg-white/85 rounded' : 'pointer-events-none'
+                  } ${el.type === 'variable' ? 'bg-emerald-500/15 rounded px-1' : ''}`}
                   style={{
                     justifyContent:
                       el.style?.textAlign === 'center'
@@ -349,23 +396,52 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
                         : 'flex-start',
                   }}
                 >
-                  <span
-                    style={{
-                      fontFamily: el.style?.fontFamily || 'Inter',
-                      fontSize: `${(el.style?.fontSize || 12) * 1.33}px`,
-                      fontWeight: el.style?.fontWeight || '400',
-                      color: el.style?.color || '#142420',
-                      textAlign: el.style?.textAlign || 'left',
-                      lineHeight: el.style?.lineHeight || 1.3,
-                      letterSpacing: `${el.style?.letterSpacing || 0}px`,
-                      fontStyle: el.style?.fontStyle || 'normal',
-                      textTransform: el.style?.textTransform || 'none',
-                      wordBreak: 'break-word',
-                      whiteSpace: el.style?.maxLines === 1 ? 'nowrap' : 'normal',
-                    }}
-                  >
-                    {el.content || (el.variableTag ? `{{${el.variableTag}}}` : '')}
-                  </span>
+                  {isEditing ? (
+                    <textarea
+                      autoFocus
+                      value={el.content || ''}
+                      onChange={(e) => onUpdateElement(el.id, { content: e.target.value })}
+                      onBlur={() => setEditingElementId(null)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.preventDefault();
+                          setEditingElementId(null);
+                        }
+                      }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full h-full bg-transparent outline-none resize-none overflow-hidden select-text"
+                      style={{
+                        fontFamily: el.style?.fontFamily || 'Inter',
+                        fontSize: `${(el.style?.fontSize || 12) * 1.33}px`,
+                        fontWeight: el.style?.fontWeight || '400',
+                        color: el.style?.color || '#142420',
+                        textAlign: el.style?.textAlign || 'left',
+                        lineHeight: el.style?.lineHeight || 1.3,
+                        letterSpacing: `${el.style?.letterSpacing || 0}px`,
+                        fontStyle: el.style?.fontStyle || 'normal',
+                        textTransform: el.style?.textTransform || 'none',
+                      }}
+                    />
+                  ) : (
+                    <span
+                      style={{
+                        fontFamily: el.style?.fontFamily || 'Inter',
+                        fontSize: `${(el.style?.fontSize || 12) * 1.33}px`,
+                        fontWeight: el.style?.fontWeight || '400',
+                        color: el.style?.color || '#142420',
+                        textAlign: el.style?.textAlign || 'left',
+                        lineHeight: el.style?.lineHeight || 1.3,
+                        letterSpacing: `${el.style?.letterSpacing || 0}px`,
+                        fontStyle: el.style?.fontStyle || 'normal',
+                        textTransform: el.style?.textTransform || 'none',
+                        wordBreak: 'break-word',
+                        whiteSpace: el.style?.maxLines === 1 ? 'nowrap' : 'pre-line',
+                      }}
+                    >
+                      {el.content || (el.variableTag ? `{{${el.variableTag}}}` : '')}
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -391,42 +467,50 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
                 <>
                   <div
                     onPointerDown={(e) => handleResizePointerDown(e, 'nw')}
-                    className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-nwse-resize z-50 shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute -top-1.5 -left-1.5 w-3.5 h-3.5 bg-white border-2 border-accent rounded-full cursor-nwse-resize z-50 shadow-xs"
                     style={{ touchAction: 'none' }}
                   />
                   <div
                     onPointerDown={(e) => handleResizePointerDown(e, 'n')}
-                    className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-ns-resize z-50 shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white border-2 border-accent rounded-full cursor-ns-resize z-50 shadow-xs"
                     style={{ touchAction: 'none' }}
                   />
                   <div
                     onPointerDown={(e) => handleResizePointerDown(e, 'ne')}
-                    className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-nesw-resize z-50 shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 bg-white border-2 border-accent rounded-full cursor-nesw-resize z-50 shadow-xs"
                     style={{ touchAction: 'none' }}
                   />
                   <div
                     onPointerDown={(e) => handleResizePointerDown(e, 'e')}
-                    className="absolute top-1/2 -translate-y-1/2 -right-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-ew-resize z-50 shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute top-1/2 -translate-y-1/2 -right-1.5 w-3.5 h-3.5 bg-white border-2 border-accent rounded-full cursor-ew-resize z-50 shadow-xs"
                     style={{ touchAction: 'none' }}
                   />
                   <div
                     onPointerDown={(e) => handleResizePointerDown(e, 'se')}
-                    className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-nwse-resize z-50 shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-white border-2 border-accent rounded-full cursor-nwse-resize z-50 shadow-xs"
                     style={{ touchAction: 'none' }}
                   />
                   <div
                     onPointerDown={(e) => handleResizePointerDown(e, 's')}
-                    className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-ns-resize z-50 shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white border-2 border-accent rounded-full cursor-ns-resize z-50 shadow-xs"
                     style={{ touchAction: 'none' }}
                   />
                   <div
                     onPointerDown={(e) => handleResizePointerDown(e, 'sw')}
-                    className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-nesw-resize z-50 shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute -bottom-1.5 -left-1.5 w-3.5 h-3.5 bg-white border-2 border-accent rounded-full cursor-nesw-resize z-50 shadow-xs"
                     style={{ touchAction: 'none' }}
                   />
                   <div
                     onPointerDown={(e) => handleResizePointerDown(e, 'w')}
-                    className="absolute top-1/2 -translate-y-1/2 -left-1.5 w-3 h-3 bg-white border-2 border-brand rounded-full cursor-ew-resize z-50 shadow-xs"
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute top-1/2 -translate-y-1/2 -left-1.5 w-3.5 h-3.5 bg-white border-2 border-accent rounded-full cursor-ew-resize z-50 shadow-xs"
                     style={{ touchAction: 'none' }}
                   />
                 </>
@@ -434,6 +518,7 @@ export const CertificateCanvas: React.FC<CertificateCanvasProps> = ({
             </div>
           );
         })}
+        </div>
       </div>
     </div>
   );

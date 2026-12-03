@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, StandardFonts, PDFPage, PDFFont } from 'pdf-lib';
-import { CertificateTemplate } from '@/types/certificate';
+import { CertificateTemplate, CertificateBackground, CanvasElement } from '@/types/certificate';
 
 // 1 mm = 2.834645669 pt
 const MM_TO_PT = 72 / 25.4;
@@ -62,29 +62,82 @@ export async function generateCertificatePdfBytes(
   const widthPt = isLandscape ? 841.89 : 595.28;
   const heightPt = isLandscape ? 595.28 : 841.89;
 
-  const page = pdfDoc.addPage([widthPt, heightPt]);
-
   // Carrega fontes universais do PDF com mapeamento coerente
-  const fontHelvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const fontHelveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-  const fontTimesRoman = await pdfDoc.embedFont(StandardFonts.TimesRoman);
-  const fontTimesBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  const fonts = {
+    helvetica: await pdfDoc.embedFont(StandardFonts.Helvetica),
+    helveticaBold: await pdfDoc.embedFont(StandardFonts.HelveticaBold),
+    timesRoman: await pdfDoc.embedFont(StandardFonts.TimesRoman),
+    timesBold: await pdfDoc.embedFont(StandardFonts.TimesRomanBold),
+  };
+
+  // Página 1: Frente
+  const frontPage = pdfDoc.addPage([widthPt, heightPt]);
+  await renderCertificatePage(
+    pdfDoc,
+    frontPage,
+    widthPt,
+    heightPt,
+    template.background,
+    template.elements,
+    participantData,
+    fonts
+  );
+
+  // Página 2: Verso (quando ativado)
+  if (template.hasBackPage && template.backElements && template.backElements.length > 0) {
+    const backPage = pdfDoc.addPage([widthPt, heightPt]);
+    await renderCertificatePage(
+      pdfDoc,
+      backPage,
+      widthPt,
+      heightPt,
+      template.backBackground || { type: 'color', color: '#FFFFFF' },
+      template.backElements,
+      participantData,
+      fonts
+    );
+  }
+
+  return await pdfDoc.save();
+}
+
+async function renderCertificatePage(
+  pdfDoc: PDFDocument,
+  page: PDFPage,
+  widthPt: number,
+  heightPt: number,
+  background: CertificateBackground,
+  elements: CanvasElement[],
+  participantData: Record<string, string>,
+  fonts: {
+    helvetica: PDFFont;
+    helveticaBold: PDFFont;
+    timesRoman: PDFFont;
+    timesBold: PDFFont;
+  }
+): Promise<void> {
+  const {
+    helvetica: fontHelvetica,
+    helveticaBold: fontHelveticaBold,
+    timesRoman: fontTimesRoman,
+    timesBold: fontTimesBold,
+  } = fonts;
 
   // 1. Fundo do Certificado
-  if (template.background.color && template.background.type !== 'image') {
+  if (background.color && background.type !== 'image') {
     page.drawRectangle({
       x: 0,
       y: 0,
       width: widthPt,
       height: heightPt,
-      color: hexToRgb(template.background.color),
+      color: hexToRgb(background.color),
     });
   }
 
   // Fundo de imagem / overlay
-  if (template.background.imageUrl) {
+  if (background.imageUrl) {
     try {
-      const dataUrl = template.background.imageUrl;
+      const dataUrl = background.imageUrl;
       const base64Data = dataUrl.split(',')[1];
       if (base64Data) {
         const imageBytes = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
@@ -95,7 +148,7 @@ export async function generateCertificatePdfBytes(
           y: 0,
           width: widthPt,
           height: heightPt,
-          opacity: template.background.opacity || 1.0,
+          opacity: background.opacity || 1.0,
         });
       }
     } catch (e) {
@@ -104,7 +157,7 @@ export async function generateCertificatePdfBytes(
   }
 
   // Ordena elementos pelo zIndex
-  const sortedElements = [...template.elements].sort((a, b) => a.zIndex - b.zIndex);
+  const sortedElements = [...elements].sort((a, b) => a.zIndex - b.zIndex);
 
   for (const el of sortedElements) {
     if (el.hidden) continue;
@@ -223,11 +276,24 @@ export async function generateCertificatePdfBytes(
           const isPng = dataUrl.startsWith('data:image/png');
           const embeddedImg = isPng ? await pdfDoc.embedPng(imageBytes) : await pdfDoc.embedJpg(imageBytes);
 
+          // Preserva a proporção original da logo (object-contain centralizado na caixa)
+          const imgRatio = embeddedImg.width / embeddedImg.height;
+          const boxRatio = widthElPt / heightElPt;
+          let drawW = widthElPt;
+          let drawH = heightElPt;
+          if (imgRatio > boxRatio) {
+            drawH = widthElPt / imgRatio;
+          } else {
+            drawW = heightElPt * imgRatio;
+          }
+          const offsetX = xPt + (widthElPt - drawW) / 2;
+          const offsetY = yPt + (heightElPt - drawH) / 2;
+
           page.drawImage(embeddedImg, {
-            x: xPt,
-            y: yPt,
-            width: widthElPt,
-            height: heightElPt,
+            x: offsetX,
+            y: offsetY,
+            width: drawW,
+            height: drawH,
           });
         }
       } catch (err) {
@@ -235,8 +301,6 @@ export async function generateCertificatePdfBytes(
       }
     }
   }
-
-  return await pdfDoc.save();
 }
 
 function wrapTextLines(text: string, maxWidthPt: number, font: PDFFont, fontSize: number): string[] {

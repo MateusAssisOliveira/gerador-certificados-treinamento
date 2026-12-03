@@ -11,7 +11,7 @@ import { LivePreviewModal } from '@/components/library/LivePreviewModal';
 import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
 import { CertificateTemplate, CanvasElement } from '@/types/certificate';
 import { TemplateStorage } from '@/lib/storage/templateStorage';
-import { INITIAL_PRESETS } from '@/lib/constants/presets';
+import { INITIAL_PRESETS, createDefaultBackElements } from '@/lib/constants/presets';
 import { generateCertificatePdfBytes, downloadPdfBlob } from '@/lib/pdf/pdfExport';
 import { MOCK_PARTICIPANTS } from '@/lib/constants/variables';
 
@@ -29,6 +29,7 @@ function CertificateStudioInner() {
   });
 
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [activeSide, setActiveSide] = useState<'front' | 'back'>('front');
   const [zoom, setZoom] = useState<number>(0.85);
   const [isDirty, setIsDirty] = useState<boolean>(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState<boolean>(false);
@@ -40,22 +41,30 @@ function CertificateStudioInner() {
   const [history, setHistory] = useState<CertificateTemplate[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
 
-  // Responsive default zoom on mobile / tablet
+  // Responsive auto-fit zoom calculated from actual viewport & orientation
+  const computeFitZoom = useCallback((orientation: 'landscape' | 'portrait') => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const isDesktop = w >= 1024;
+    const sidebarAllowance = isDesktop ? (w >= 1280 ? 640 : 576) : 0;
+    const availW = Math.max(260, w - sidebarAllowance - 48);
+    const availH = Math.max(260, h - (isDesktop ? 56 : 104) - 48);
+
+    const canvasW = (orientation === 'landscape' ? 297 : 210) * 3.6;
+    const canvasH = (orientation === 'landscape' ? 210 : 297) * 3.6;
+    const fit = Math.min(availW / canvasW, availH / canvasH, 1.0);
+    return Math.max(0.25, Math.round(fit * 100) / 100);
+  }, []);
+
   useEffect(() => {
     const updateZoomForViewport = () => {
-      if (window.innerWidth < 640) {
-        setZoom(0.35);
-      } else if (window.innerWidth < 1024) {
-        setZoom(0.6);
-      } else {
-        setZoom(0.85);
-      }
+      setZoom(computeFitZoom(template.orientation));
     };
 
     updateZoomForViewport();
     window.addEventListener('resize', updateZoomForViewport);
     return () => window.removeEventListener('resize', updateZoomForViewport);
-  }, []);
+  }, [computeFitZoom, template.orientation]);
 
   const addToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
     const newToast: ToastMessage = {
@@ -106,7 +115,6 @@ function CertificateStudioInner() {
       setHistoryIndex(newIndex);
       setTemplate(JSON.parse(JSON.stringify(history[newIndex])));
       setIsDirty(true);
-      addToast('Ação desfeita (Undo)', 'info');
     }
   }, [history, historyIndex]);
 
@@ -117,7 +125,6 @@ function CertificateStudioInner() {
       setHistoryIndex(newIndex);
       setTemplate(JSON.parse(JSON.stringify(history[newIndex])));
       setIsDirty(true);
-      addToast('Ação refeita (Redo)', 'info');
     }
   }, [history, historyIndex]);
 
@@ -152,6 +159,54 @@ function CertificateStudioInner() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleUndo, handleRedo, handleSave]);
 
+  // Helpers for active side (front vs back)
+  const activeElements = activeSide === 'front' ? template.elements : template.backElements || [];
+  const activeBackground =
+    activeSide === 'front'
+      ? template.background
+      : template.backBackground || { type: 'color' as const, color: '#FFFFFF' };
+
+  const updateActiveElements = (nextElements: CanvasElement[]) => {
+    const updatedTemplate: CertificateTemplate =
+      activeSide === 'front'
+        ? { ...template, elements: nextElements }
+        : { ...template, hasBackPage: true, backElements: nextElements };
+    setTemplate(updatedTemplate);
+    pushHistory(updatedTemplate);
+  };
+
+  const handleChangeSide = (side: 'front' | 'back') => {
+    if (side === 'back' && !template.hasBackPage) {
+      const defaultBack = createDefaultBackElements(template.orientation);
+      const updatedTemplate: CertificateTemplate = {
+        ...template,
+        hasBackPage: true,
+        backBackground: template.backBackground || { type: 'color', color: '#FFFFFF' },
+        backElements:
+          template.backElements && template.backElements.length > 0
+            ? template.backElements
+            : defaultBack,
+      };
+      setTemplate(updatedTemplate);
+      pushHistory(updatedTemplate);
+    }
+    setSelectedElementId(null);
+    setActiveSide(side);
+  };
+
+  const handleRemoveBackPage = () => {
+    if (confirm('Deseja remover o verso e manter este certificado com apenas 1 página (Frente)?')) {
+      const updatedTemplate: CertificateTemplate = {
+        ...template,
+        hasBackPage: false,
+      };
+      setTemplate(updatedTemplate);
+      pushHistory(updatedTemplate);
+      setSelectedElementId(null);
+      setActiveSide('front');
+    }
+  };
+
   // Element actions
   const handleAddElement = (partialEl: Partial<CanvasElement>) => {
     const isLandscape = template.orientation === 'landscape';
@@ -161,7 +216,7 @@ function CertificateStudioInner() {
     const widthMm = partialEl.widthMm || 80;
     const heightMm = partialEl.heightMm || 20;
 
-    const maxZ = template.elements.reduce((max, el) => Math.max(max, el.zIndex), 0);
+    const maxZ = activeElements.reduce((max, el) => Math.max(max, el.zIndex), 0);
 
     const newElement: CanvasElement = {
       id: `el-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -182,58 +237,34 @@ function CertificateStudioInner() {
       locked: false,
     };
 
-    const updatedTemplate = {
-      ...template,
-      elements: [...template.elements, newElement],
-    };
-
-    setTemplate(updatedTemplate);
-    pushHistory(updatedTemplate);
+    updateActiveElements([...activeElements, newElement]);
     setSelectedElementId(newElement.id);
-    addToast(`Elemento "${newElement.name}" adicionado.`, 'info');
   };
 
   const handleUpdateElement = (id: string, updates: Partial<CanvasElement>) => {
-    const updatedElements = template.elements.map((el) => {
+    const updatedElements = activeElements.map((el) => {
       if (el.id === id) {
         return { ...el, ...updates };
       }
       return el;
     });
 
-    const updatedTemplate = {
-      ...template,
-      elements: updatedElements,
-    };
-
-    setTemplate(updatedTemplate);
-    pushHistory(updatedTemplate);
+    updateActiveElements(updatedElements);
   };
 
   const handleDeleteElement = (id: string) => {
-    const found = template.elements.find((el) => el.id === id);
-    const updatedElements = template.elements.filter((el) => el.id !== id);
-
-    const updatedTemplate = {
-      ...template,
-      elements: updatedElements,
-    };
-
-    setTemplate(updatedTemplate);
-    pushHistory(updatedTemplate);
+    const updatedElements = activeElements.filter((el) => el.id !== id);
+    updateActiveElements(updatedElements);
     if (selectedElementId === id) {
       setSelectedElementId(null);
-    }
-    if (found) {
-      addToast(`Elemento "${found.name}" removido.`, 'info');
     }
   };
 
   const handleDuplicateElement = (id: string) => {
-    const target = template.elements.find((el) => el.id === id);
+    const target = activeElements.find((el) => el.id === id);
     if (!target) return;
 
-    const maxZ = template.elements.reduce((max, el) => Math.max(max, el.zIndex), 0);
+    const maxZ = activeElements.reduce((max, el) => Math.max(max, el.zIndex), 0);
     const duplicated: CanvasElement = {
       ...JSON.parse(JSON.stringify(target)),
       id: `el-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -243,22 +274,15 @@ function CertificateStudioInner() {
       zIndex: maxZ + 1,
     };
 
-    const updatedTemplate = {
-      ...template,
-      elements: [...template.elements, duplicated],
-    };
-
-    setTemplate(updatedTemplate);
-    pushHistory(updatedTemplate);
+    updateActiveElements([...activeElements, duplicated]);
     setSelectedElementId(duplicated.id);
-    addToast(`Elemento "${target.name}" duplicado.`, 'info');
   };
 
   const handleReorderElement = (id: string, direction: 'up' | 'down') => {
-    const index = template.elements.findIndex((el) => el.id === id);
+    const index = activeElements.findIndex((el) => el.id === id);
     if (index === -1) return;
 
-    const updatedElements = [...template.elements];
+    const updatedElements = [...activeElements];
     if (direction === 'up' && index < updatedElements.length - 1) {
       const temp = updatedElements[index].zIndex;
       updatedElements[index].zIndex = updatedElements[index + 1].zIndex;
@@ -275,13 +299,7 @@ function CertificateStudioInner() {
       updatedElements[index - 1] = swap;
     }
 
-    const updatedTemplate = {
-      ...template,
-      elements: updatedElements,
-    };
-
-    setTemplate(updatedTemplate);
-    pushHistory(updatedTemplate);
+    updateActiveElements(updatedElements);
   };
 
   const handleExportPdf = async () => {
@@ -300,13 +318,13 @@ function CertificateStudioInner() {
     }
   };
 
-  const selectedElement = template.elements.find((el) => el.id === selectedElementId) || null;
+  const selectedElement = activeElements.find((el) => el.id === selectedElementId) || null;
   const isLandscape = template.orientation === 'landscape';
   const pageWidthMm = isLandscape ? 297 : 210;
   const pageHeightMm = isLandscape ? 210 : 297;
 
   return (
-    <div className="h-screen flex flex-col bg-surface-canvas text-text overflow-hidden selection:bg-brand-soft selection:text-brand">
+    <div className="h-[100dvh] flex flex-col bg-surface-canvas text-text overflow-hidden selection:bg-accent-soft selection:text-accent">
       {/* Top Bar */}
       <EditorHeader
         templateName={template.name}
@@ -326,12 +344,15 @@ function CertificateStudioInner() {
           const upd = { ...template, orientation: ori };
           setTemplate(upd);
           pushHistory(upd);
-          addToast(`Orientação alterada para A4 ${ori === 'landscape' ? 'Paisagem' : 'Retrato'}.`, 'info');
         }}
+        activeSide={activeSide}
+        hasBackPage={Boolean(template.hasBackPage)}
+        onChangeSide={handleChangeSide}
+        onRemoveBackPage={handleRemoveBackPage}
         zoom={zoom}
         onZoomIn={() => setZoom((z) => Math.min(1.5, Math.round((z + 0.1) * 10) / 10))}
         onZoomOut={() => setZoom((z) => Math.max(0.25, Math.round((z - 0.1) * 10) / 10))}
-        onZoomFit={() => setZoom(window.innerWidth < 640 ? 0.35 : 0.85)}
+        onZoomFit={() => setZoom(computeFitZoom(template.orientation))}
         canUndo={historyIndex > 0}
         canRedo={historyIndex < history.length - 1}
         onUndo={handleUndo}
@@ -349,32 +370,37 @@ function CertificateStudioInner() {
         <div className="hidden lg:flex h-full shrink-0">
           <ElementsSidebar
             onAddElement={handleAddElement}
-            elements={template.elements}
+            elements={activeElements}
             selectedElementId={selectedElementId}
             onSelectElement={setSelectedElementId}
             onUpdateElement={handleUpdateElement}
             onDeleteElement={handleDeleteElement}
             onDuplicateElement={handleDuplicateElement}
             onReorderElement={handleReorderElement}
-            backgroundColor={template.background.color || '#FFFFFF'}
+            backgroundColor={activeBackground.color || '#FFFFFF'}
+            pageWidthMm={pageWidthMm}
+            pageHeightMm={pageHeightMm}
             onBackgroundColorChange={(color) => {
-              const upd = { ...template, background: { ...template.background, color } };
+              const upd =
+                activeSide === 'front'
+                  ? { ...template, background: { ...template.background, color } }
+                  : { ...template, backBackground: { ...activeBackground, color } };
               setTemplate(upd);
               pushHistory(upd);
             }}
-            backgroundImageUrl={template.background.imageUrl}
+            backgroundImageUrl={activeBackground.imageUrl}
             onBackgroundImageChange={(url) => {
-              const upd = {
-                ...template,
-                background: {
-                  ...template.background,
-                  type: url ? ('image' as const) : ('color' as const),
-                  imageUrl: url,
-                },
+              const nextBg = {
+                ...activeBackground,
+                type: url ? ('image' as const) : ('color' as const),
+                imageUrl: url,
               };
+              const upd =
+                activeSide === 'front'
+                  ? { ...template, background: nextBg }
+                  : { ...template, backBackground: nextBg };
               setTemplate(upd);
               pushHistory(upd);
-              addToast(url ? 'Imagem de fundo importada com sucesso.' : 'Fundo removido.', 'info');
             }}
             onLoadPreset={(preset) => {
               const loaded = {
@@ -384,7 +410,6 @@ function CertificateStudioInner() {
               };
               setTemplate(loaded);
               pushHistory(loaded);
-              addToast(`Modelo predefinido "${preset.name}" carregado.`, 'success');
             }}
           />
         </div>
@@ -393,9 +418,9 @@ function CertificateStudioInner() {
         <div className="flex-1 h-full overflow-hidden flex flex-col">
           <CertificateCanvas
             orientation={template.orientation}
-            backgroundColor={template.background.color || '#FFFFFF'}
-            backgroundImageUrl={template.background.imageUrl}
-            elements={template.elements}
+            backgroundColor={activeBackground.color || '#FFFFFF'}
+            backgroundImageUrl={activeBackground.imageUrl}
+            elements={activeElements}
             selectedElementId={selectedElementId}
             onSelectElement={setSelectedElementId}
             onUpdateElement={handleUpdateElement}
@@ -426,7 +451,10 @@ function CertificateStudioInner() {
           <div
             role="dialog"
             aria-modal="true"
-            className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-xs animate-in fade-in"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setMobileDrawer('none');
+            }}
+            className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-xs animate-in fade-in"
           >
             <div className="w-full max-h-[80vh] bg-surface rounded-t-2xl border-t border-border flex flex-col overflow-hidden shadow-2xl">
               <div className="p-3 border-b border-border flex items-center justify-between bg-surface-2">
@@ -448,7 +476,7 @@ function CertificateStudioInner() {
                       handleAddElement(el);
                       setMobileDrawer('none');
                     }}
-                    elements={template.elements}
+                    elements={activeElements}
                     selectedElementId={selectedElementId}
                     onSelectElement={(id) => {
                       setSelectedElementId(id);
@@ -458,22 +486,28 @@ function CertificateStudioInner() {
                     onDeleteElement={handleDeleteElement}
                     onDuplicateElement={handleDuplicateElement}
                     onReorderElement={handleReorderElement}
-                    backgroundColor={template.background.color || '#FFFFFF'}
+                    backgroundColor={activeBackground.color || '#FFFFFF'}
+                    pageWidthMm={pageWidthMm}
+                    pageHeightMm={pageHeightMm}
                     onBackgroundColorChange={(color) => {
-                      const upd = { ...template, background: { ...template.background, color } };
+                      const upd =
+                        activeSide === 'front'
+                          ? { ...template, background: { ...template.background, color } }
+                          : { ...template, backBackground: { ...activeBackground, color } };
                       setTemplate(upd);
                       pushHistory(upd);
                     }}
-                    backgroundImageUrl={template.background.imageUrl}
+                    backgroundImageUrl={activeBackground.imageUrl}
                     onBackgroundImageChange={(url) => {
-                      const upd = {
-                        ...template,
-                        background: {
-                          ...template.background,
-                          type: url ? ('image' as const) : ('color' as const),
-                          imageUrl: url,
-                        },
+                      const nextBg = {
+                        ...activeBackground,
+                        type: url ? ('image' as const) : ('color' as const),
+                        imageUrl: url,
                       };
+                      const upd =
+                        activeSide === 'front'
+                          ? { ...template, background: nextBg }
+                          : { ...template, backBackground: nextBg };
                       setTemplate(upd);
                       pushHistory(upd);
                     }}
@@ -509,12 +543,12 @@ function CertificateStudioInner() {
       </div>
 
       {/* Mobile Bottom Navigation Toolbar */}
-      <div className="lg:hidden h-12 border-t border-border bg-surface px-4 flex items-center justify-around z-20">
+      <div className="lg:hidden h-12 border-t border-border bg-surface px-3 flex items-center justify-around z-20 shrink-0">
         <button
           onClick={() => setMobileDrawer((cur) => (cur === 'elements' ? 'none' : 'elements'))}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
             mobileDrawer === 'elements'
-              ? 'bg-brand-soft text-brand'
+              ? 'bg-accent-soft text-accent'
               : 'text-text-muted hover:text-text'
           }`}
         >
@@ -524,19 +558,21 @@ function CertificateStudioInner() {
 
         <button
           onClick={() => setMobileDrawer((cur) => (cur === 'properties' ? 'none' : 'properties'))}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
             mobileDrawer === 'properties'
-              ? 'bg-brand-soft text-brand'
+              ? 'bg-accent-soft text-accent'
+              : selectedElement
+              ? 'bg-accent text-white shadow-xs'
               : 'text-text-muted hover:text-text'
           }`}
         >
           <Sliders className="w-4 h-4" />
-          <span>Propriedades {selectedElement ? '•' : ''}</span>
+          <span>{selectedElement ? 'Editar Selecionado' : 'Propriedades'}</span>
         </button>
 
         <button
-          onClick={() => setZoom((z) => (z < 0.6 ? 0.85 : 0.35))}
-          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-text-muted hover:text-text flex items-center gap-1.5"
+          onClick={() => setZoom(computeFitZoom(template.orientation))}
+          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-text-muted hover:text-text flex items-center gap-1.5 cursor-pointer"
         >
           <Maximize2 className="w-4 h-4" />
           <span>{Math.round(zoom * 100)}%</span>

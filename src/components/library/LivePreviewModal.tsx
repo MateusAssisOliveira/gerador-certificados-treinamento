@@ -21,6 +21,7 @@ export const LivePreviewModal: React.FC<LivePreviewModalProps> = ({
   customParticipantData,
 }) => {
   const [previewMode, setPreviewMode] = useState<'tags' | 'simulated'>('simulated');
+  const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front');
   const [selectedMockIndex, setSelectedMockIndex] = useState(0);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -47,6 +48,13 @@ export const LivePreviewModal: React.FC<LivePreviewModalProps> = ({
   const isLandscape = template.orientation === 'landscape';
   const widthMm = isLandscape ? 297 : 210;
   const heightMm = isLandscape ? 210 : 297;
+  const hasBack = Boolean(template.hasBackPage && template.backElements && template.backElements.length > 0);
+  const activeSide = hasBack ? previewSide : 'front';
+  const activeBg =
+    activeSide === 'front'
+      ? template.background
+      : template.backBackground || { type: 'color' as const, color: '#FFFFFF' };
+  const activeElements = activeSide === 'front' ? template.elements : template.backElements || [];
 
   const handleDownloadPdf = async () => {
     setIsExporting(true);
@@ -103,7 +111,7 @@ export const LivePreviewModal: React.FC<LivePreviewModalProps> = ({
             <button
               onClick={handleDownloadPdf}
               disabled={isExporting}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand hover:bg-brand-hover text-white flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand hover:bg-brand-hover text-brand-fg flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
             >
               <FileDown className="w-3.5 h-3.5" />
               <span>{isExporting ? 'Renderizando...' : 'Baixar PDF'}</span>
@@ -121,29 +129,57 @@ export const LivePreviewModal: React.FC<LivePreviewModalProps> = ({
 
         {/* Controls Bar */}
         <div className="px-5 py-2.5 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-text-muted font-medium">Modo:</span>
-            <div className="flex items-center p-0.5 rounded-md bg-surface-2 border border-border">
-              <button
-                onClick={() => setPreviewMode('simulated')}
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                  previewMode === 'simulated'
-                    ? 'bg-surface text-brand font-semibold shadow-xs'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                Dados Simulados
-              </button>
-              <button
-                onClick={() => setPreviewMode('tags')}
-                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                  previewMode === 'tags'
-                    ? 'bg-surface text-brand font-semibold shadow-xs'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                Tags {'{{variavel}}'}
-              </button>
+          <div className="flex items-center gap-3 flex-wrap">
+            {hasBack && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-text-muted font-medium">Face:</span>
+                <div className="flex items-center p-0.5 rounded-md bg-surface-2 border border-border">
+                  <button
+                    onClick={() => setPreviewSide('front')}
+                    className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                      activeSide === 'front'
+                        ? 'bg-surface text-accent font-semibold shadow-xs'
+                        : 'text-text-muted hover:text-text'
+                    }`}
+                  >
+                    Frente
+                  </button>
+                  <button
+                    onClick={() => setPreviewSide('back')}
+                    className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                      activeSide === 'back'
+                        ? 'bg-surface text-accent font-semibold shadow-xs'
+                        : 'text-text-muted hover:text-text'
+                    }`}
+                  >
+                    Verso
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <span className="text-text-muted font-medium">Modo:</span>
+              <div className="flex items-center p-0.5 rounded-md bg-surface-2 border border-border">
+                <button
+                  onClick={() => setPreviewMode('simulated')}
+                  className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${previewMode === 'simulated'
+                      ? 'bg-surface text-brand font-semibold shadow-xs'
+                      : 'text-text-muted hover:text-text'
+                    }`}
+                >
+                  Dados Simulados
+                </button>
+                <button
+                  onClick={() => setPreviewMode('tags')}
+                  className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${previewMode === 'tags'
+                      ? 'bg-surface text-brand font-semibold shadow-xs'
+                      : 'text-text-muted hover:text-text'
+                    }`}
+                >
+                  Tags {'{{variavel}}'}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -173,21 +209,21 @@ export const LivePreviewModal: React.FC<LivePreviewModalProps> = ({
             style={{
               aspectRatio: `${widthMm} / ${heightMm}`,
               width: isLandscape ? '820px' : '580px',
-              backgroundColor: template.background.color || '#FFFFFF',
+              backgroundColor: activeBg.color || '#FFFFFF',
             }}
           >
             {/* Background Image */}
-            {template.background.imageUrl && (
+            {activeBg.imageUrl && (
               <img
-                src={template.background.imageUrl}
+                src={activeBg.imageUrl}
                 alt="Fundo do Certificado"
                 className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-                style={{ opacity: template.background.opacity || 1 }}
+                style={{ opacity: activeBg.opacity || 1 }}
               />
             )}
 
             {/* Elements Rendering */}
-            {template.elements.map((el) => {
+            {activeElements.map((el) => {
               if (el.hidden) return null;
 
               const leftPct = (el.xMm / widthMm) * 100;
@@ -297,8 +333,8 @@ export const LivePreviewModal: React.FC<LivePreviewModalProps> = ({
                       el.style?.textAlign === 'center'
                         ? 'center'
                         : el.style?.textAlign === 'right'
-                        ? 'flex-end'
-                        : 'flex-start',
+                          ? 'flex-end'
+                          : 'flex-start',
                   }}
                 >
                   <p

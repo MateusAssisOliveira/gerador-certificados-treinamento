@@ -65,17 +65,17 @@ O CertificaFlow segue um padrão de **Design System Executivo**, projetado para 
 
 | Token | Valor Hex | Função Semântica |
 | :--- | :--- | :--- |
-| `--color-bg` | `#F4F7F5` | Fundo geral da aplicação (branco gelo sutil com toque mineral) |
-| `--color-surface` | `#FFFFFF` | Superfícies principais (cards, modais, formulários) |
-| `--color-surface-2` | `#E4EEEA` | Superfícies secundárias (filtros, cabeçalhos de tabela) |
-| `--color-surface-canvas` | `#E4EAE7` | Área de trabalho do estúdio de edição (com grid pontilhado) |
-| `--color-border` | `#CFE0D8` | Bordas e divisores estruturais |
-| `--color-text` | `#142420` | Texto primário de alto contraste (verde-carvão profundo) |
-| `--color-text-muted` | `#5B6B64` | Metadados e rótulos secundários |
-| `--color-brand` | `#0F4C3A` | **Verde Petróleo Profundo** (identidade da marca e botões de ação) |
-| `--color-accent` | `#A5461F` | **Terracota Queimado** (acento único para destaques e alertas) |
-| `--color-success` | `#1F7A4D` | Confirmações e certificados com status regular |
-| `--color-danger` | `#B3261E` | Erros, exclusões e certificados revogados |
+| `--color-bg` | `#F5F8FB` | Fundo geral da aplicação (branco gelo com leve matiz azulado) |
+| `--color-surface` | `#FFFFFF` | Superfícies principais (branco puro em cards, modais e formulários) |
+| `--color-surface-2` | `#EAF1F7` | Superfícies secundárias (filtros, cabeçalhos de tabela) |
+| `--color-surface-canvas` | `#E6EEF5` | Área de trabalho do estúdio de edição (com grid pontilhado azul) |
+| `--color-border` | `#CFDCE8` | Bordas e divisores estruturais limpos |
+| `--color-text` | `#0B1218` | **Preto de apoio** para títulos e texto principal de altíssimo contraste |
+| `--color-text-muted` | `#4A5D6E` | Metadados e rótulos secundários |
+| `--color-brand` | `#0D7A5F` | **Verde Esmeralda** (identidade da marca e ações primárias) |
+| `--color-accent` | `#1D4ED8` | **Azul Cobalto** (destaques, etapas, categorias e navegação) |
+| `--color-success` | `#0D7A5F` | Confirmações e certificados com status regular |
+| `--color-danger` | `#C81E1E` | Erros, exclusões e certificados revogados |
 
 Consulte o documento completo em [docs/DESIGN.md](docs/DESIGN.md).
 

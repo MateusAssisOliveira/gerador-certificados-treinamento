@@ -18,23 +18,25 @@ Este documento é a especificação oficial de design, tokens, tipografia e dire
 
 ```css
 @theme {
-  --color-bg: #F4F7F5;             /* Fundo geral da aplicação */
-  --color-surface: #FFFFFF;        /* Superfícies principais (cards, cabeçalho, modais) */
-  --color-surface-2: #E4EEEA;      /* Superfícies secundárias e áreas agrupadoras */
-  --color-surface-canvas: #E4EAE7; /* Área do canvas no estúdio de edição */
-  --color-border: #CFE0D8;         /* Bordas estruturadas */
-  --color-border-subtle: #E2ECE7;  /* Divisores internos suaves */
-  --color-text: #142420;           /* Texto primário de alto contraste (verde-carvão) */
-  --color-text-muted: #5B6B64;     /* Texto secundário para metadados */
-  --color-brand: #0F4C3A;          /* Verde Petróleo profundo da marca */
-  --color-brand-hover: #0B3A2D;    /* Hover de botões primários */
-  --color-brand-soft: #DCEBE5;     /* Fundo suave institucional */
-  --color-accent: #A5461F;         /* Terracota queimado (acento único e CTA de destaque) */
-  --color-accent-hover: #8A3A19;   /* Hover do acento */
-  --color-accent-soft: #F6E4DB;    /* Fundo suave do acento */
-  --color-success: #1F7A4D;        /* Sucesso e validação regular */
-  --color-danger: #B3261E;         /* Alertas e certificados revogados */
-  --color-info: #2F4B66;           /* Informativos técnicos */
+  --color-bg: #F5F8FB;             /* Fundo geral da aplicação (branco gelo azulado) */
+  --color-surface: #FFFFFF;        /* Superfícies principais (branco puro) */
+  --color-surface-2: #EAF1F7;      /* Superfícies secundárias e áreas agrupadoras */
+  --color-surface-canvas: #E6EEF5; /* Área do canvas no estúdio de edição */
+  --color-border: #CFDCE8;         /* Bordas estruturadas azul-cinza */
+  --color-border-subtle: #E2ECF4;  /* Divisores internos suaves */
+  --color-text: #0B1218;           /* Preto de apoio para títulos e texto principal */
+  --color-text-muted: #4A5D6E;     /* Cinza-ardósia para metadados */
+  --color-brand: #0D7A5F;          /* Verde Esmeralda institucional (marca e ações principais) */
+  --color-brand-hover: #095E49;    /* Hover de botões verdes */
+  --color-brand-soft: #E3F5EF;     /* Fundo verde suave para abas e badges */
+  --color-brand-fg: #FFFFFF;       /* Texto branco sobre botão verde */
+  --color-accent: #1D4ED8;         /* Azul Cobalto institucional (destaques e categorias) */
+  --color-accent-hover: #1E40AF;   /* Hover do azul cobalto */
+  --color-accent-soft: #E8F0FE;    /* Fundo azul gelo suave para badges e tags */
+  --color-accent-text: #1D4ED8;    /* Azul cobalto legível sobre superfícies claras */
+  --color-success: #0D7A5F;        /* Sucesso e validação regular */
+  --color-danger: #C81E1E;         /* Alertas e certificados revogados */
+  --color-info: #0369A1;           /* Informativos técnicos */
 }
 ```
 

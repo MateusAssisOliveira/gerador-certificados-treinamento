@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   Upload,
   FileSpreadsheet,
@@ -35,9 +36,12 @@ import {
   maskCpfValue,
 } from '@/lib/pdf/batchGenerator';
 
-export default function LotesPage() {
+function LotesPageInner() {
+  const searchParams = useSearchParams();
+  const initialTemplateId = searchParams.get('templateId') || '';
+
   const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTemplateId);
   const [spreadsheet, setSpreadsheet] = useState<ParsedSpreadsheet | null>(null);
   const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
   const [maskCpf, setMaskCpf] = useState<boolean>(true);
@@ -74,12 +78,14 @@ export default function LotesPage() {
     const list = TemplateStorage.getAll('tenant-demo', true);
     const timer = setTimeout(() => {
       setTemplates(list);
-      if (list.length > 0 && !selectedTemplateId) {
+      if (initialTemplateId && list.some((t) => t.id === initialTemplateId)) {
+        setSelectedTemplateId(initialTemplateId);
+      } else if (list.length > 0 && !selectedTemplateId) {
         setSelectedTemplateId(list[0].id);
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [selectedTemplateId]);
+  }, [initialTemplateId, selectedTemplateId]);
 
   const activeTemplate = templates.find((t) => t.id === selectedTemplateId) || templates[0] || null;
 
@@ -245,10 +251,10 @@ export default function LotesPage() {
   // Filtro e paginação da tabela
   const filteredRows = spreadsheet
     ? spreadsheet.rows.filter((r) => {
-        if (!searchTerm) return true;
-        const s = searchTerm.toLowerCase();
-        return Object.values(r).some((val) => String(val).toLowerCase().includes(s));
-      })
+      if (!searchTerm) return true;
+      const s = searchTerm.toLowerCase();
+      return Object.values(r).some((val) => String(val).toLowerCase().includes(s));
+    })
     : [];
 
   const totalPages = Math.ceil(filteredRows.length / pageSize) || 1;
@@ -263,7 +269,7 @@ export default function LotesPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border">
           <div>
             <div className="flex items-center gap-3 mb-1">
-              <span className="w-8 h-8 rounded-lg bg-brand-soft text-brand flex items-center justify-center">
+              <span className="w-8 h-8 rounded-lg bg-accent-soft text-accent-text border border-accent/30 flex items-center justify-center">
                 <FileArchive className="w-4 h-4" />
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-text tracking-tight">
@@ -292,8 +298,8 @@ export default function LotesPage() {
           {/* Card 1: Seleção do Modelo */}
           <div className="rounded-xl bg-surface border border-border p-5 space-y-4 flex flex-col shadow-xs">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-brand text-xs font-bold uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-brand-soft text-brand flex items-center justify-center text-[10px]">
+              <div className="flex items-center gap-2 text-accent-text text-xs font-bold uppercase tracking-wider">
+                <span className="w-5 h-5 rounded-full bg-accent-soft text-accent-text border border-accent/30 flex items-center justify-center text-[10px]">
                   1
                 </span>
                 <span>Modelo do Certificado</span>
@@ -360,8 +366,8 @@ export default function LotesPage() {
           {/* Card 2: Upload da Planilha */}
           <div className="rounded-xl bg-surface border border-border p-5 space-y-4 flex flex-col shadow-xs">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-brand text-xs font-bold uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-brand-soft text-brand flex items-center justify-center text-[10px]">
+              <div className="flex items-center gap-2 text-accent-text text-xs font-bold uppercase tracking-wider">
+                <span className="w-5 h-5 rounded-full bg-accent-soft text-accent-text border border-accent/30 flex items-center justify-center text-[10px]">
                   2
                 </span>
                 <span>Upload da Planilha</span>
@@ -386,13 +392,12 @@ export default function LotesPage() {
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className={`flex-1 min-h-[140px] rounded-lg border-2 border-dashed transition-all flex flex-col items-center justify-center p-4 text-center cursor-pointer ${
-                isDragging
+              className={`flex-1 min-h-[140px] rounded-lg border-2 border-dashed transition-all flex flex-col items-center justify-center p-4 text-center cursor-pointer ${isDragging
                   ? 'border-brand bg-brand-soft/40 scale-[1.01]'
                   : spreadsheet
-                  ? 'border-brand/40 bg-surface-2 hover:border-brand'
-                  : 'border-border bg-surface-2 hover:border-brand/40'
-              }`}
+                    ? 'border-brand/40 bg-surface-2 hover:border-brand'
+                    : 'border-border bg-surface-2 hover:border-brand/40'
+                }`}
             >
               <div className="w-10 h-10 rounded-lg bg-surface border border-border flex items-center justify-center text-brand mb-2 shadow-xs">
                 {spreadsheet ? <FileSpreadsheet className="w-5 h-5" /> : <Upload className="w-5 h-5" />}
@@ -419,8 +424,8 @@ export default function LotesPage() {
           {/* Card 3: Configurações & Ação de Geração */}
           <div className="rounded-xl bg-surface border border-border p-5 space-y-4 flex flex-col justify-between shadow-xs">
             <div>
-              <div className="flex items-center gap-2 text-brand text-xs font-bold uppercase tracking-wider mb-4">
-                <span className="w-5 h-5 rounded-full bg-brand-soft text-brand flex items-center justify-center text-[10px]">
+              <div className="flex items-center gap-2 text-accent-text text-xs font-bold uppercase tracking-wider mb-4">
+                <span className="w-5 h-5 rounded-full bg-accent-soft text-accent-text border border-accent/30 flex items-center justify-center text-[10px]">
                   3
                 </span>
                 <span>Configurações & Disparo</span>
@@ -471,7 +476,7 @@ export default function LotesPage() {
               ) : batchResult ? (
                 <button
                   onClick={handleDownloadZip}
-                  className="w-full py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-brand hover:bg-brand-hover text-white shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-brand hover:bg-brand-hover text-brand-fg shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   <span>Baixar ZIP ({batchResult.successCount} PDFs)</span>
@@ -480,11 +485,10 @@ export default function LotesPage() {
                 <button
                   onClick={handleStartBatch}
                   disabled={!spreadsheet || spreadsheet.rows.length === 0}
-                  className={`w-full py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    spreadsheet && spreadsheet.rows.length > 0
+                  className={`w-full py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${spreadsheet && spreadsheet.rows.length > 0
                       ? 'bg-accent hover:bg-accent-hover text-white shadow-xs'
                       : 'bg-surface-2 text-text-muted border border-border cursor-not-allowed'
-                  }`}
+                    }`}
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>
@@ -525,7 +529,7 @@ export default function LotesPage() {
         {batchResult && (
           <div className="rounded-xl bg-brand-soft/60 border border-brand/30 p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm animate-in slide-in-from-bottom-2">
             <div className="flex items-center gap-4">
-              <div className="w-11 h-11 rounded-xl bg-brand text-white flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-brand text-brand-fg flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div>
@@ -541,7 +545,7 @@ export default function LotesPage() {
             <div className="flex items-center gap-3 w-full md:w-auto">
               <button
                 onClick={handleDownloadZip}
-                className="flex-1 md:flex-none px-5 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-brand hover:bg-brand-hover text-white shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 md:flex-none px-5 py-2.5 rounded-lg font-bold text-xs sm:text-sm bg-brand hover:bg-brand-hover text-brand-fg shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span>Baixar Pacote ZIP</span>
@@ -745,5 +749,19 @@ export default function LotesPage() {
 
       <ToastContainer toasts={toasts} onDismiss={removeToast} />
     </div>
+  );
+}
+
+export default function LotesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-bg flex items-center justify-center text-text-muted text-xs">
+          Carregando emissão em lote...
+        </div>
+      }
+    >
+      <LotesPageInner />
+    </Suspense>
   );
 }
